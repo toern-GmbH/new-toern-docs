@@ -417,7 +417,9 @@
           },
           "classification": {
             "type": "string",
-            "enum": ["", "A", "B", "C", "D"]
+            "nullable": true,
+            "enum": ["", "A", "B", "C", "D", null],
+            "description": "Condition grade of the unit. Required when `missing` is `false`. May be omitted or `null` when `missing` is `true`, since a unit that did not come back has nothing to grade."
           },
           "missing": {
             "type": "boolean",
@@ -428,7 +430,7 @@
             "description": "Free-text note on this specific unit. Checked case-insensitively against the brand's configured clarification/fee trigger phrases and recorded as an inspection-note activity — see `ManualInspectionRequest.comment` for the same mechanism at the request level."
           }
         },
-        "required": ["classification", "missing"]
+        "required": ["missing"]
       },
       "ManualInspectionRequest": {
         "type": "object",
