@@ -6,3 +6,16 @@ description: "All settings specific to claims."
 <Note>
   This page is a work in progress.
 </Note>
+
+You can find the claim settings under **Settings → Claim**.
+
+## Exclude B2B Orders
+
+**Exclude B2B Orders** controls whether orders with the Shopify tag **B2B** can be registered via the claim portal. The setting is **disabled** by default.
+
+If it's active, toern checks the order's tags at login. If the order carries the tag `B2B`, it can't be registered. Instead, your customers see a message that B2B orders can't be registered via the portal and that they should contact you directly.
+
+<Note>
+  Upper and lower case don't matter (`B2B` and `b2b` are treated the same). Tags like `B2B-customer` don't count; the tag must be exactly `B2B`. You can change the wording of the error message under [Portal templates](/en/branding/portal-templates).
+</Note>
+

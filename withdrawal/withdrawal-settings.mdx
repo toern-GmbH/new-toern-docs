@@ -81,6 +81,16 @@ Ist die Einstellung aktiv, werden Varianten, die du unter **Settings → Return 
   <img src="/images/docs/Widerruf/widerruf-blacklist.png" alt="Einstellung für Blacklist-Regeln im Widerrufsportal" />
 </Frame>
 
+## Exclude B2B Orders
+
+Mit **Exclude B2B Orders** legst du fest, ob Bestellungen mit dem Shopify-Tag **B2B** über das Widerrufsportal angemeldet werden können. Die Einstellung ist standardmäßig **deaktiviert**.
+
+Ist sie aktiv, prüft toern beim Login die Tags der Bestellung. Trägt die Bestellung den Tag `B2B`, ist keine Anmeldung möglich. Deine Kunden sehen stattdessen den Hinweis, dass B2B-Bestellungen nicht über das Portal angemeldet werden können und sie sich direkt an dich wenden sollen. Ein bereits angemeldeter Widerruf bleibt für deine Kunden im Portal weiterhin einsehbar.
+
+<Note>
+  Groß- und Kleinschreibung spielen keine Rolle (`B2B` und `b2b` werden gleich behandelt). Tags wie `B2B-Kunde` zählen nicht, der Tag muss genau `B2B` lauten. Den Text der Fehlermeldung kannst du unter [Portal-Vorlagen](/branding/portal-templates) anpassen.
+</Note>
+
 ## Waive Return Fee
 
 Ist **Waive Return Fee** aktiv, wird die Return Fee für Widerrufe erlassen. Normale Retouren sind davon nicht betroffen.
