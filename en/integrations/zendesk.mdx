@@ -9,85 +9,190 @@ With the **Zendesk integration**, your support team has all return information r
 
 toern offers a two-part integration with Zendesk:
 
-1. **toern app in Zendesk**: You install toern as a Zendesk app. If a ticket has a related return, you see the return information directly in the ticket.
+1. **toern app in Zendesk**: You install toern from the Zendesk Marketplace. If a ticket has a related return, you see the return information directly in the ticket.
 2. **Customer tickets in Zendesk**: All [customer tickets](/en/dashboard/customer-tickets) that toern creates automatically are forwarded to Zendesk and created there as tickets. This lets you respond to them directly in Zendesk.
+
+You set up both parts in the dashboard under [Settings → Integrations → Zendesk](https://www.admin.re-toern.de/settings/integrations?group=Zendesk).
 
 ## Setup
 
-### Add your credentials in toern
+### Save your Zendesk subdomain
 
-1. Open your toern dashboard.
-2. Go to [Settings → Third Party Services → Zendesk](https://www.admin.re-toern.de/settings/third-party/zendesk).
-3. Enter your **Zendesk Subdomain**. This is the beginning of your Zendesk URL. For `https://toerngmbh.zendesk.com/agent/home/tickets`, the subdomain is `toerngmbh`.
-4. Enter the **Zendesk User Email** of your admin user.
+Under **Zendesk Subdomain**, enter the beginning of your Zendesk URL. For `https://toerngmbh.zendesk.com/agent/home/tickets`, the subdomain is `toerngmbh`.
 
-<Frame><img src="/images/docs/Settings/ZendeskNew01.png" alt="Zendesk access credentials in toern" /></Frame>
+If you paste the full address, such as `https://toerngmbh.zendesk.com/`, toern keeps only the subdomain.
 
-### Create a Zendesk access token
+<Frame><img src="/images/docs/Settings/ZendeskSubdomain.png" alt="Zendesk subdomain in toern" /></Frame>
 
-The **Zendesk Access Token** establishes the connection to Zendesk. You create it in the Zendesk Admin Center.
+### Choose a connection method
 
-1. Open the **Admin Center** in Zendesk.
-2. Go to **API → API tokens**.
-3. Create a new token and copy it.
-4. Add the token in the Zendesk settings in toern.
+To create tickets in your Zendesk, toern needs access to it. Under **Connection Method**, choose how toern signs in to Zendesk:
 
-<Warning>
-  The token is only shown once. Copy it right away.
-</Warning>
+| Method | What you need | When to use it |
+| --- | --- | --- |
+| **toern OAuth app** | Nothing. You approve toern in Zendesk with two clicks. | Coming soon. Until then, the option is shown as **toern OAuth app (coming soon)**. |
+| **Your own OAuth app** | An OAuth client that you create in your Zendesk | Recommended until the toern OAuth app is available |
+| **API token** (deprecated) | A Zendesk API token and the email of a Zendesk admin | Only for existing setups. Zendesk is phasing out API tokens. |
+
+<Frame><img src="/images/docs/Settings/ZendeskConnectionMethods.png" alt="The three connection methods in toern" /></Frame>
 
 <Warning>
-  For customer ticket management to work, the **Allow API token access** checkbox must be enabled in the Admin Center under **API → API configurations**.
+  Zendesk is phasing out API tokens. New API tokens can no longer be created, and existing tokens stop working on **April 30, 2027**. If you still use an API token, switch to an OAuth connection. Read [Zendesk's announcement](https://support.zendesk.com/hc/en-us/articles/10851263566234-Announcing-the-removal-of-API-tokens-as-an-authentication-method-for-API-requests) for details. We will help you migrate: [support@re-toern.de](mailto:support@re-toern.de).
 </Warning>
 
-### Enable Zendesk
+#### Connect with your own OAuth app
 
-Once your credentials are saved, turn on the integration.
+You first create an OAuth client in Zendesk, then connect it in toern. You need a Zendesk admin account for this.
 
-- **Active**: Enables the integration with Zendesk.
-- **Create Tickets from Portal**: Forwards customer tickets from toern to Zendesk automatically, so you can handle them there.
+<Steps>
+  <Step title="Copy the redirect URL from toern">
+    Select **Your own OAuth app** under **Connection Method**. toern shows a **Redirect URL**. Copy it.
 
-<Frame><img src="/images/docs/Settings/ZendeskNew02.png" alt="Enable Zendesk" /></Frame>
+    The redirect URL only appears once your Zendesk subdomain is saved.
+  </Step>
+  <Step title="Create an OAuth client in Zendesk">
+    1. In Zendesk, open **Admin Center → Apps and integrations → APIs → OAuth clients**.
+    2. Click **Add OAuth client**.
+    3. Set **Client kind** to **Confidential**.
+    4. Paste the redirect URL from toern into **Redirect URLs**.
+    5. Under **Scopes**, select `tickets:write`. toern only creates tickets, so no other permission is needed.
+    6. Save the client.
+  </Step>
+  <Step title="Copy the identifier and secret into toern">
+    Copy the client's **Identifier** and **Secret** into the fields of the same name in toern.
+
+    <Warning>
+      Zendesk shows the secret only once. Copy it right away.
+    </Warning>
+  </Step>
+  <Step title="Connect Zendesk">
+    Click **Connect Zendesk**. Zendesk opens and asks you to allow access for toern. Confirm it.
+
+    You are then taken back to the dashboard, and the connection shows **Connected**, together with who connected it and when.
+  </Step>
+</Steps>
+
+<Frame><img src="/images/docs/Settings/ZendeskConnectionCustom.png" alt="Connected through your own OAuth app" /></Frame>
+
+<Info>
+  toern only ever stores the secret. It is never shown again in the dashboard. To replace it, paste a new secret into the field.
+</Info>
+
+#### Connect with an API token (deprecated)
+
+<Warning>
+  The API token is a deprecated way to connect. It stays available only so existing setups keep working until Zendesk switches API tokens off. For new setups, always use an OAuth connection.
+</Warning>
+
+1. Select **API token** under **Connection Method**.
+2. Enter the **Zendesk User Email** of a Zendesk admin user.
+3. Paste your **Zendesk API Token**.
+
+<Frame><img src="/images/docs/Settings/ZendeskConnectionApiToken.png" alt="API token connection with the phase-out notice" /></Frame>
+
+For tickets to be created with an API token, **Allow API token access** must be enabled in the Zendesk Admin Center under **Apps and integrations → APIs → API configuration**.
+
+#### Which connection toern uses
+
+- An OAuth connection always takes priority. If an API token is saved as well, it shows **Not in use** and is only used again if you disconnect the OAuth connection.
+- You can only have one OAuth connection. If you connect through the other OAuth method, the new connection replaces the current one. toern points this out before you connect.
+
+### Turn on the integration
+
+Two switches control what the integration does:
+
+- **Enable Zendesk**: Turns the whole integration on or off. While it is off, the toern app in Zendesk shows no returns and no tickets are created, whatever the other Zendesk settings say.
+- **Create Tickets**: Creates a Zendesk ticket for every customer ticket submitted in the returns portal. This only works while **Enable Zendesk** is on and a connection method is set up. Turning it off stops ticket creation only. The toern app in Zendesk keeps working.
+
+<Frame><img src="/images/docs/Settings/ZendeskEnableCreateTickets.png" alt="Create Tickets and Enable Zendesk switches" /></Frame>
 
 ### Generate the API portal token
 
 To install the toern app in Zendesk, you need a **toern API Portal Token**. Zendesk uses this token to identify your brand.
 
-1. Generate the token in the Zendesk settings in toern.
+1. Under **API Portal Token**, click **Generate token**.
 2. Copy it as soon as Zendesk asks for it during the app installation.
 
-<Frame><img src="/images/docs/Settings/ZendeskNew03.png" alt="toern API portal token" /></Frame>
+<Frame><img src="/images/docs/Settings/ZendeskApiPortalToken.png" alt="toern API portal token" /></Frame>
 
-### Install the toern app in Zendesk
+<Note>
+  The API portal token is only used by the toern app in Zendesk. It has nothing to do with the connection method, which toern uses to create tickets.
+</Note>
 
-1. Open the **Admin Center** in Zendesk.
-2. Go to **Apps → Zendesk Support apps**.
-3. Click **Upload private app** and upload the `.zip` file of the toern app.
-4. Enter "toern Returns Integration" as the name and click **Upload**.
-5. Paste the **toern API Portal Token**.
-6. Paste the **allowed domain** (see below).
-7. Install the app. No further settings are needed.
+### Install the toern app from the Zendesk Marketplace
+
+The toern app is called **toern returns** and is available in the Zendesk Marketplace. You need to be a Zendesk admin to install it.
+
+1. Open the [toern returns app in the Zendesk Marketplace](https://www.zendesk.com/marketplace/apps/support/1219051/toern-returns/).
+2. Click **Install** and choose your Zendesk account.
+3. In the app settings, fill in:
+   - **Toern API Token**: the API portal token you generated in toern.
+   - **API domain**: the host shown under **Whitelist** in the Zendesk settings in toern, `zendesk.retoern.com`. This value is usually already filled in. The app only calls this host.
+4. Install the app.
+
+<Frame><img src="/images/docs/Settings/ZendeskWhitelist.png" alt="API domain for the toern app" /></Frame>
 
 <Info>
-  The `.zip` file is named something like `toernReturnsIntegration-V28.zip` and is provided exclusively by toern. If you still need it, contact [support@re-toern.de](mailto:support@re-toern.de).
+  If you installed toern earlier as a private app, you can keep it running, or replace it with the Marketplace app to receive updates automatically. Remove the private app afterwards so the app doesn't show up twice in your tickets.
 </Info>
-
-### Whitelist the domain
-
-During installation, Zendesk asks for a domain to whitelist. You'll find the right toern domain at the bottom of the Zendesk settings in toern. Copy it and paste it into Zendesk. Only then will the app run without errors.
-
-<Frame><img src="/images/docs/Settings/ZendeskNew04.png" alt="Domain to whitelist" /></Frame>
-
-### Interactive guide
-
-<Frame><iframe src="https://app.guideflow.com/embed/gky24j0u4r" width="100%" height="600" style={{ border: 0 }} allow="clipboard-read; clipboard-write; fullscreen" allowFullScreen /></Frame>
 
 ## Using Zendesk
 
 Once the toern app is installed, you'll find it in your Zendesk tickets under **Apps**. There you see all relevant information on the returns related to the ticket.
 
-If **Create Tickets from Portal** is active, all customer tickets from toern also show up as new tickets in Zendesk.
+If **Create Tickets** is on, all customer tickets from toern also show up as new tickets in Zendesk.
+
+## How the connection stays active
+
+An OAuth connection doesn't need any maintenance:
+
+- toern renews the connection by itself each time it creates a ticket. It stays active as long as at least one ticket is created every 90 days.
+- The OAuth client in Zendesk doesn't expire. Only the access toern holds through it has to be renewed.
+
+The connection stops working if:
+
+- no ticket is created for 90 days,
+- the access for toern is revoked in Zendesk, or
+- with your own OAuth app, the client is deleted or deactivated in Zendesk, or its secret is regenerated.
+
+### When ticket creation fails
+
+If Zendesk rejects toern's access while creating a ticket, toern:
+
+1. sets an OAuth connection to **Reconnect required**, and
+2. sends a notification to every dashboard user of your brand: "Zendesk tickets could not be created. Check your Zendesk connection in the settings." Clicking it takes you to the connection settings.
+
+The notification is also sent if no connection method is set up, or if Zendesk rejects your API token or its permissions.
+
+You get the notification once per outage. Further failures don't send it again until a ticket has reached Zendesk successfully. Timeouts or outages on Zendesk's side don't trigger it, because there is nothing for you to fix.
+
+To fix it, click **Reconnect Zendesk**. If you regenerated the secret of your own OAuth app, save the new secret in toern first.
+
+<Warning>
+  Tickets that couldn't be created in Zendesk while the connection was down remain in toern under [customer tickets](/en/dashboard/customer-tickets). They aren't sent to Zendesk again after you reconnect.
+</Warning>
+
+## Disconnect Zendesk
+
+Click **Disconnect** and confirm. toern then:
+
+- stops creating tickets through this connection,
+- revokes its access in Zendesk, and
+- falls back to your API token, if one is saved.
+
+## Troubleshooting
+
+If connecting fails, toern shows one of these messages:
+
+| Message | What to do |
+| --- | --- |
+| The connection was declined in Zendesk. | You clicked **Deny** in Zendesk. Connect again and allow access. |
+| The connection request expired. Please try again. | Too much time passed between clicking **Connect Zendesk** and confirming in Zendesk. Connect again. |
+| The Zendesk subdomain changed while connecting. | The subdomain was changed during the connection. Connect again. |
+| Zendesk did not accept the connection. | Check the **Identifier**, **Secret** and **Redirect URLs** of your OAuth client, and that its **Scopes** include `tickets:write`. |
+| Zendesk refused the connection request. | Check that the **Scopes** of your OAuth client include `tickets:write` and that its **Client kind** is **Confidential**. |
+| This connection method is not set up. | Save the identifier and secret of your OAuth client, then connect again. |
 
 ## Limitations
 
-- toern currently only offers a private app for the Zendesk integration. This requires at least the **Growth** plan in Zendesk.
+- toern only creates tickets in Zendesk. It doesn't read or change your existing Zendesk tickets.
