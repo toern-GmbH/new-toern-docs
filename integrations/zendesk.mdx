@@ -9,85 +9,190 @@ Mit der **Zendesk-Integration** hat dein Support-Team alle Retoureninformationen
 
 toern bietet für Zendesk eine doppelte Integration an:
 
-1. **toern-App in Zendesk**: Du installierst toern als Zendesk-App. Gibt es zu einem Ticket eine Retoure, siehst du die Retoureninformationen direkt im Ticket.
+1. **toern-App in Zendesk**: Du installierst toern aus dem Zendesk Marketplace. Gibt es zu einem Ticket eine Retoure, siehst du die Retoureninformationen direkt im Ticket.
 2. **Customer Tickets in Zendesk**: Alle [Customer Tickets](/dashboard/customer-tickets), die toern automatisch erstellt, werden an Zendesk weitergegeben und dort als Ticket angelegt. So kannst du direkt in Zendesk darauf reagieren.
+
+Beide Teile richtest du im Dashboard unter [Einstellungen → Integrationen → Zendesk](https://www.admin.re-toern.de/settings/integrations?group=Zendesk) ein.
 
 ## Einrichtung
 
-### Zugangsdaten in toern hinterlegen
+### Zendesk-Subdomain hinterlegen
 
-1. Öffne dein toern Dashboard.
-2. Navigiere zu [Settings → Third Party Services → Zendesk](https://www.admin.re-toern.de/settings/third-party/zendesk).
-3. Trage deine **Zendesk Subdomain** ein. Das ist der Anfang deiner Zendesk-URL. Bei `https://toerngmbh.zendesk.com/agent/home/tickets` ist die Subdomain zum Beispiel `toerngmbh`.
-4. Trage die **Zendesk User Email** deines Admin-Users ein.
+Trage unter **Zendesk-Subdomain** den Anfang deiner Zendesk-URL ein. Bei `https://toerngmbh.zendesk.com/agent/home/tickets` ist die Subdomain `toerngmbh`.
 
-<Frame><img src="/images/docs/Settings/ZendeskNew01.png" alt="Zendesk Access Credentials in toern" /></Frame>
+Fügst du die vollständige Adresse ein, zum Beispiel `https://toerngmbh.zendesk.com/`, übernimmt toern nur die Subdomain.
 
-### Zendesk Access Token erstellen
+<Frame><img src="/images/docs/Settings/ZendeskSubdomain.png" alt="Zendesk-Subdomain in toern" /></Frame>
 
-Der **Zendesk Access Token** stellt die Verbindung zu Zendesk her. Du erstellst ihn im Admin Center von Zendesk.
+### Verbindungsmethode wählen
 
-1. Öffne in Zendesk das **Admin Center**.
-2. Navigiere zu **API → API tokens**.
-3. Erstelle einen neuen Token und kopiere ihn.
-4. Hinterlege den Token in den Zendesk-Einstellungen in toern.
+Damit toern Tickets in deinem Zendesk erstellen kann, braucht toern Zugriff darauf. Wähle unter **Verbindungsmethode**, wie sich toern bei Zendesk anmeldet:
 
-<Warning>
-  Der Token ist nur einmal sichtbar. Kopiere ihn daher sofort.
-</Warning>
+| Methode | Was du brauchst | Wann du sie nutzt |
+| --- | --- | --- |
+| **toern OAuth-App** | Nichts. Du bestätigst toern in Zendesk mit zwei Klicks. | In Kürze verfügbar. Bis dahin steht dort **toern OAuth-App (in Kürze verfügbar)**. |
+| **Eigene OAuth-App** | Einen OAuth-Client, den du in deinem Zendesk anlegst | Empfohlen, bis die toern OAuth-App verfügbar ist |
+| **API-Token** (veraltet) | Einen Zendesk-API-Token und die E-Mail eines Zendesk-Admins | Nur für bestehende Einrichtungen. Zendesk stellt API-Token ein. |
+
+<Frame><img src="/images/docs/Settings/ZendeskConnectionMethods.png" alt="Die drei Verbindungsmethoden in toern" /></Frame>
 
 <Warning>
-  Damit das Management der Customer Tickets funktioniert, muss im Admin Center unter **API → API configurations** das Kästchen **Allow API token access** aktiviert sein.
+  Zendesk stellt API-Token ein. Neue API-Token können nicht mehr erstellt werden, und bestehende Token funktionieren ab dem **30. April 2027** nicht mehr. Nutzt du noch einen API-Token, wechsle zu einer OAuth-Verbindung. Details findest du in der [Ankündigung von Zendesk](https://support.zendesk.com/hc/en-us/articles/10851263566234-Announcing-the-removal-of-API-tokens-as-an-authentication-method-for-API-requests). Wir helfen dir bei der Umstellung: [support@re-toern.de](mailto:support@re-toern.de).
 </Warning>
 
-### Zendesk aktivieren
+#### Mit deiner eigenen OAuth-App verbinden
 
-Sobald deine Zugangsdaten hinterlegt sind, schaltest du die Integration ein.
+Du legst zuerst einen OAuth-Client in Zendesk an und verbindest ihn dann in toern. Dafür brauchst du ein Zendesk-Admin-Konto.
 
-- **Active**: Aktiviert die Integration mit Zendesk.
-- **Create Tickets from Portal**: Leitet die Customer Tickets aus toern automatisch an Zendesk weiter, damit du sie dort bearbeiten kannst.
+<Steps>
+  <Step title="Weiterleitungs-URL aus toern kopieren">
+    Wähle unter **Verbindungsmethode** die Option **Eigene OAuth-App**. toern zeigt eine **Weiterleitungs-URL** an. Kopiere sie.
 
-<Frame><img src="/images/docs/Settings/ZendeskNew02.png" alt="Zendesk aktivieren" /></Frame>
+    Die Weiterleitungs-URL erscheint erst, wenn deine Zendesk-Subdomain gespeichert ist.
+  </Step>
+  <Step title="OAuth-Client in Zendesk anlegen">
+    1. Öffne in Zendesk das **Admin Center → Apps und Integrationen → APIs → OAuth-Clients**.
+    2. Klicke auf **OAuth-Client hinzufügen** (Add OAuth client).
+    3. Setze die **Client-Art** (Client kind) auf **Vertraulich** (Confidential).
+    4. Füge die Weiterleitungs-URL aus toern unter **Weiterleitungs-URLs** (Redirect URLs) ein.
+    5. Wähle unter **Bereiche** (Scopes) `tickets:write` aus. toern erstellt nur Tickets, weitere Berechtigungen sind nicht nötig.
+    6. Speichere den Client.
+  </Step>
+  <Step title="Kennung und Geheimnis in toern einfügen">
+    Kopiere die **Kennung** (Identifier) und das **Geheimnis** (Secret) des Clients in die gleichnamigen Felder in toern.
 
-### API Portal Token generieren
+    <Warning>
+      Zendesk zeigt das Geheimnis nur einmal an. Kopiere es daher sofort.
+    </Warning>
+  </Step>
+  <Step title="Zendesk verbinden">
+    Klicke auf **Zendesk verbinden**. Zendesk öffnet sich und fragt, ob du toern den Zugriff erlaubst. Bestätige das.
 
-Für die Installation der toern-App in Zendesk brauchst du einen **toern API Portal Token**. Über diesen Token erkennt Zendesk deine Brand.
+    Danach landest du wieder im Dashboard. Die Verbindung zeigt **Verbunden** an, zusammen mit der Person, die verbunden hat, und dem Zeitpunkt.
+  </Step>
+</Steps>
 
-1. Generiere den Token in den Zendesk-Einstellungen in toern.
-2. Kopiere ihn, sobald Zendesk während der App-Installation danach fragt.
-
-<Frame><img src="/images/docs/Settings/ZendeskNew03.png" alt="toern API Portal Token" /></Frame>
-
-### toern-App in Zendesk installieren
-
-1. Öffne in Zendesk das **Admin Center**.
-2. Navigiere zu **Apps → Zendesk Support-Apps**.
-3. Klicke auf **Private App hochladen** und lade die `.zip`-Datei der toern-App hoch.
-4. Gib als Namen „toern Returns Integration“ ein und klicke auf **Hochladen**.
-5. Füge den **toern API Portal Token** ein.
-6. Füge die **allowed Domain** ein (siehe unten).
-7. Installiere die App. Weitere Einstellungen sind nicht nötig.
+<Frame><img src="/images/docs/Settings/ZendeskConnectionCustom.png" alt="Über die eigene OAuth-App verbunden" /></Frame>
 
 <Info>
-  Die `.zip`-Datei heißt zum Beispiel `toernReturnsIntegration-V28.zip` und wird exklusiv von toern bereitgestellt. Falls du sie noch brauchst, melde dich bei [support@re-toern.de](mailto:support@re-toern.de).
+  toern speichert das Geheimnis nur. Im Dashboard wird es nie wieder angezeigt. Um es zu ersetzen, füge ein neues Geheimnis in das Feld ein.
 </Info>
 
-### Domain whitelisten
+#### Mit einem API-Token verbinden (veraltet)
 
-Während der Installation fragt Zendesk nach einer Domain zum Whitelisten. Die passende toern-Domain findest du am Ende der Zendesk-Einstellungen in toern. Kopiere sie und füge sie in Zendesk ein. Nur so läuft die App fehlerfrei.
+<Warning>
+  Der API-Token ist eine veraltete Verbindungsmethode. Er bleibt nur verfügbar, damit bestehende Einrichtungen weiter funktionieren, bis Zendesk API-Token abschaltet. Für neue Einrichtungen nutzt du immer eine OAuth-Verbindung.
+</Warning>
 
-<Frame><img src="/images/docs/Settings/ZendeskNew04.png" alt="Domain für die Whitelist" /></Frame>
+1. Wähle unter **Verbindungsmethode** die Option **API-Token**.
+2. Trage die **Zendesk-Benutzer-E-Mail** eines Zendesk-Admins ein.
+3. Füge deinen **Zendesk-API-Token** ein.
 
-### Interaktive Anleitung
+<Frame><img src="/images/docs/Settings/ZendeskConnectionApiToken.png" alt="Verbindung per API-Token mit dem Hinweis zur Abschaltung" /></Frame>
 
-<Frame><iframe src="https://app.guideflow.com/embed/gky24j0u4r" width="100%" height="600" style={{ border: 0 }} allow="clipboard-read; clipboard-write; fullscreen" allowFullScreen /></Frame>
+Damit Tickets über einen API-Token erstellt werden, muss im Zendesk Admin Center unter **Apps und Integrationen → APIs → API-Konfiguration** die Option **API-Token-Zugriff erlauben** (Allow API token access) aktiviert sein.
+
+#### Welche Verbindung toern nutzt
+
+- Eine OAuth-Verbindung hat immer Vorrang. Ist zusätzlich ein API-Token gespeichert, steht dort **Nicht in Verwendung**. Der Token wird erst wieder genutzt, wenn du die OAuth-Verbindung trennst.
+- Du kannst nur eine OAuth-Verbindung haben. Verbindest du dich über die andere OAuth-Methode, ersetzt die neue Verbindung die aktuelle. toern weist dich vor dem Verbinden darauf hin.
+
+### Integration einschalten
+
+Zwei Schalter steuern, was die Integration macht:
+
+- **Zendesk aktivieren**: Schaltet die gesamte Integration ein oder aus. Solange sie aus ist, zeigt die toern-App in Zendesk keine Retouren und es werden keine Tickets erstellt, egal wie die anderen Zendesk-Einstellungen gesetzt sind.
+- **Tickets erstellen**: Erstellt für jedes im Retourenportal eingereichte Customer Ticket ein Zendesk-Ticket. Das funktioniert nur, solange **Zendesk aktivieren** eingeschaltet und eine Verbindungsmethode eingerichtet ist. Schaltest du es aus, werden nur keine Tickets mehr erstellt. Die toern-App in Zendesk funktioniert weiter.
+
+<Frame><img src="/images/docs/Settings/ZendeskEnableCreateTickets.png" alt="Schalter für Tickets erstellen und Zendesk aktivieren" /></Frame>
+
+### API-Portal-Token generieren
+
+Für die Installation der toern-App in Zendesk brauchst du einen **toern API-Portal-Token**. Über diesen Token erkennt Zendesk deine Brand.
+
+1. Klicke unter **API-Portal-Token** auf **Token generieren**.
+2. Kopiere ihn, sobald Zendesk während der App-Installation danach fragt.
+
+<Frame><img src="/images/docs/Settings/ZendeskApiPortalToken.png" alt="toern API-Portal-Token" /></Frame>
+
+<Note>
+  Den API-Portal-Token nutzt nur die toern-App in Zendesk. Er hat nichts mit der Verbindungsmethode zu tun, über die toern Tickets erstellt.
+</Note>
+
+### toern-App aus dem Zendesk Marketplace installieren
+
+Die toern-App heißt **toern returns** und ist im Zendesk Marketplace verfügbar. Für die Installation brauchst du ein Zendesk-Admin-Konto.
+
+1. Öffne die [toern returns App im Zendesk Marketplace](https://www.zendesk.com/marketplace/apps/support/1219051/toern-returns/).
+2. Klicke auf **Install** und wähle dein Zendesk-Konto aus.
+3. Fülle in den App-Einstellungen aus:
+   - **Toern API Token**: den API-Portal-Token, den du in toern generiert hast.
+   - **API domain**: den Host, der in den Zendesk-Einstellungen in toern unter **Whitelist** steht, `zendesk.retoern.com`. Der Wert ist meist schon eingetragen. Die App ruft nur diesen Host auf.
+4. Installiere die App.
+
+<Frame><img src="/images/docs/Settings/ZendeskWhitelist.png" alt="API-Domain für die toern-App" /></Frame>
+
+<Info>
+  Hast du toern früher als private App installiert, kannst du sie weiter nutzen oder durch die Marketplace-App ersetzen, um Updates automatisch zu erhalten. Entferne danach die private App, damit die App nicht doppelt in deinen Tickets erscheint.
+</Info>
 
 ## Nutzung in Zendesk
 
 Sobald die toern-App installiert ist, findest du sie in deinen Zendesk-Tickets unter **Apps**. Dort siehst du alle relevanten Informationen zu den Retouren, die zum Ticket gehören.
 
-Wenn **Create Tickets from Portal** aktiv ist, erscheinen außerdem alle Customer Tickets aus toern als neue Tickets in Zendesk.
+Wenn **Tickets erstellen** eingeschaltet ist, erscheinen außerdem alle Customer Tickets aus toern als neue Tickets in Zendesk.
+
+## So bleibt die Verbindung aktiv
+
+Eine OAuth-Verbindung braucht keine Pflege:
+
+- toern erneuert die Verbindung automatisch bei jedem erstellten Ticket. Sie bleibt aktiv, solange mindestens alle 90 Tage ein Ticket erstellt wird.
+- Der OAuth-Client in Zendesk läuft nicht ab. Erneuert werden muss nur der Zugriff, den toern darüber hat.
+
+Die Verbindung funktioniert nicht mehr, wenn:
+
+- 90 Tage lang kein Ticket erstellt wird,
+- der Zugriff für toern in Zendesk widerrufen wird oder
+- bei deiner eigenen OAuth-App der Client in Zendesk gelöscht oder deaktiviert oder sein Geheimnis neu erzeugt wird.
+
+### Wenn die Ticketerstellung fehlschlägt
+
+Lehnt Zendesk den Zugriff von toern beim Erstellen eines Tickets ab, dann:
+
+1. setzt toern eine OAuth-Verbindung auf **Erneute Verbindung erforderlich** und
+2. erhalten alle Dashboard-Nutzer deiner Brand eine Benachrichtigung: „Zendesk-Tickets konnten nicht erstellt werden. Prüfe deine Zendesk-Verbindung in den Einstellungen.“ Ein Klick darauf führt dich zu den Verbindungseinstellungen.
+
+Die Benachrichtigung kommt auch, wenn keine Verbindungsmethode eingerichtet ist oder Zendesk deinen API-Token oder dessen Berechtigungen ablehnt.
+
+Du erhältst die Benachrichtigung einmal pro Ausfall. Weitere Fehlschläge lösen sie erst wieder aus, nachdem ein Ticket erfolgreich in Zendesk angekommen ist. Zeitüberschreitungen oder Störungen bei Zendesk lösen sie nicht aus, weil du daran nichts ändern kannst.
+
+Um das Problem zu beheben, klicke auf **Zendesk erneut verbinden**. Hast du das Geheimnis deiner eigenen OAuth-App neu erzeugt, speichere zuerst das neue Geheimnis in toern.
+
+<Warning>
+  Tickets, die während des Ausfalls nicht in Zendesk erstellt werden konnten, bleiben in toern unter [Customer Tickets](/dashboard/customer-tickets) erhalten. Nach dem erneuten Verbinden werden sie nicht noch einmal an Zendesk gesendet.
+</Warning>
+
+## Zendesk trennen
+
+Klicke auf **Trennen** und bestätige. Danach:
+
+- erstellt toern über diese Verbindung keine Tickets mehr,
+- widerruft toern den Zugriff in Zendesk und
+- nutzt toern deinen API-Token, falls einer gespeichert ist.
+
+## Fehlerbehebung
+
+Schlägt das Verbinden fehl, zeigt toern eine dieser Meldungen:
+
+| Meldung | Was du tun kannst |
+| --- | --- |
+| Die Verbindung wurde in Zendesk abgelehnt. | Du hast in Zendesk den Zugriff abgelehnt. Verbinde dich erneut und erlaube den Zugriff. |
+| Die Verbindungsanfrage ist abgelaufen. | Zwischen dem Klick auf **Zendesk verbinden** und der Bestätigung in Zendesk ist zu viel Zeit vergangen. Verbinde dich erneut. |
+| Die Zendesk-Subdomain hat sich während des Verbindens geändert. | Die Subdomain wurde während des Verbindens geändert. Verbinde dich erneut. |
+| Zendesk hat die Verbindung nicht akzeptiert. | Prüfe **Kennung**, **Geheimnis** und **Weiterleitungs-URLs** deines OAuth-Clients und ob die **Bereiche** (Scopes) `tickets:write` enthalten. |
+| Zendesk hat die Verbindungsanfrage abgelehnt. | Prüfe, ob die **Bereiche** (Scopes) deines OAuth-Clients `tickets:write` enthalten und die **Client-Art** **Vertraulich** (Confidential) ist. |
+| Diese Verbindungsmethode ist nicht eingerichtet. | Speichere Kennung und Geheimnis deines OAuth-Clients und verbinde dich erneut. |
 
 ## Einschränkungen
 
-- toern bietet aktuell nur eine private App für die Zendesk-Integration an. Dafür brauchst du in Zendesk mindestens den **Growth**-Plan.
+- toern erstellt in Zendesk nur Tickets. Bestehende Zendesk-Tickets liest oder ändert toern nicht.
