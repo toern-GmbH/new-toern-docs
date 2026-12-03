@@ -9,15 +9,17 @@ Mit der **Klaviyo-Integration** sendet toern automatisch Events an Klaviyo, soba
 
 ### API-Key in Klaviyo erstellen
 
-Du brauchst einen **privaten API-Key** mit den Rechten **Read - Accounts** und **Full Access - Events**.
+Du brauchst einen **privaten API-Key** mit den Rechten **Read - Accounts**, **Full Access - Events** und **Read - Profiles**.
 
 1. Melde dich bei Klaviyo an.
 2. Klicke unten links in der Navigation auf dein Benutzerprofil und wähle **Settings**.
 3. Navigiere zu **API keys** und erstelle einen neuen privaten API-Key.
 4. Gib dem Key den Namen „toern Integration“.
-5. Wähle in der Rechte-Tabelle **Read - Accounts** und **Full Access - Events** aus.
+5. Wähle in der Rechte-Tabelle **Read - Accounts**, **Full Access - Events** und **Read - Profiles** aus.
 6. Klicke oben rechts auf **Create**.
 7. Lass dir den neuen privaten Key anzeigen und kopiere ihn.
+
+**Read - Profiles** braucht toern, um abgemeldete und gesperrte Kunden zu erkennen (siehe [Abgemeldete und gesperrte Kunden](#abgemeldete-und-gesperrte-kunden)).
 
 <Frame><img src="/images/docs/Klaviyo/Klavyio01.png" alt="Menü in Klaviyo" /></Frame>
 <Frame><img src="/images/docs/Klaviyo/Klaviyo02.png" alt="API Keys in Klaviyo" /></Frame>
@@ -27,18 +29,22 @@ Du brauchst einen **privaten API-Key** mit den Rechten **Read - Accounts** und *
   Der private Key ist nur einmal sichtbar. Kopiere ihn daher sofort.
 </Warning>
 
+<Note>
+  Klaviyo kann einem bestehenden Key keine Rechte hinzufügen. Hat dein bisheriger Key nur **Read - Accounts** und **Full Access - Events**, erstelle einen neuen Key mit allen drei Rechten und ersetze den alten Key in toern.
+</Note>
+
 ### Key in toern hinterlegen
 
 1. Öffne dein toern Dashboard.
 2. Navigiere zu [Settings → Third Party Services → Klaviyo](https://www.admin.re-toern.de/settings/third-party/klaviyo).
-3. Füge den privaten Key aus Klaviyo ein und speichere ihn.
+3. Füge den privaten Key aus Klaviyo ein und klicke auf **Schlüssel speichern**.
 
 <Frame><img src="/images/docs/Klaviyo/KlaviyoNew01.png" alt="Klaviyo Private Key in toern" /></Frame>
 
-Mehr musst du in toern nicht einstellen, damit die Verbindung steht.
+Beim Speichern prüft toern direkt, welche Rechte der Key hat, und zeigt fehlende an. Aus Sicherheitsgründen wird der gespeicherte Key danach nicht mehr angezeigt. Mehr musst du in toern nicht einstellen, damit die Verbindung steht.
 
-- **Verify SetUp**: Prüft die Verbindung zu Klaviyo. Hat der Key das Recht **Read - Accounts**, zeigt dir die Prüfung, ob toern Anfragen an Klaviyo senden kann.
-- **Create Test Events**: Sendet Test-Events von toern an deinen Klaviyo-Account. Das hilft dir beim Aufbau deiner Flows, zum Beispiel um Test-E-Mails zu versenden. Danach sind alle Events, die toern an Klaviyo übermittelt, auch in Klaviyo sichtbar.
+- **Einrichtung prüfen**: Prüft die drei Rechte des gespeicherten Keys erneut. Fehlt **Full Access - Events** oder **Read - Accounts**, kann toern keine Events senden. Fehlt **Read - Profiles**, kommen die Events an, aber toern springt bei abgemeldeten und gesperrten Kunden nicht ein.
+- **Testereignisse erstellen**: Sendet für jedes Event ein Test-Event an deinen Klaviyo-Account (an `info@re-toern.de`). Das hilft dir beim Aufbau deiner Flows: Danach kannst du jedes Event in Klaviyo als Auslöser auswählen. Schlägt ein Test-Event fehl, zeigt dir toern den Grund.
 
 ### Klaviyo als E-Mail-Service auswählen
 
@@ -52,7 +58,23 @@ Damit Klaviyo deine transaktionalen E-Mails übernimmt, wählst du Klaviyo als E
 Ab jetzt werden E-Mail-Events direkt an Klaviyo geleitet.
 
 <Warning>
-  Sobald Klaviyo als Service ausgewählt ist, sendet toern selbst keine transaktionalen E-Mails mehr an Kunden im Retourenprozess.
+  Sobald Klaviyo als Service ausgewählt ist, sendet toern selbst keine transaktionalen E-Mails mehr an Kunden im Retourenprozess. Die einzige Ausnahme sind Kunden, die Klaviyo abgemeldet oder gesperrt hat.
+</Warning>
+
+### Abgemeldete und gesperrte Kunden
+
+Klaviyo nimmt jedes Event an, sendet aber keine E-Mail an Kunden, die Klaviyo gesperrt hat: weil sie sich abgemeldet haben, weil du sie gesperrt hast, nach einem Bounce oder nach einer Spam-Beschwerde. Damit diese Kunden trotzdem ihre Retouren-E-Mails bekommen (zum Beispiel das Versandlabel), springt toern ein, wenn dein Key das Recht **Read - Profiles** hat:
+
+1. Vor jedem Event prüft toern das Kundenprofil in Klaviyo.
+2. Ist der Kunde in Klaviyo gesperrt (`UNSUBSCRIBE`, `USER_SUPPRESSED`, `HARD_BOUNCE` oder `SPAM_COMPLAINT`), sendet toern das Event trotzdem an Klaviyo. So bleibt der Verlauf in Klaviyo vollständig.
+3. Zusätzlich sendet toern die E-Mail selbst, mit der Standardvorlage von toern.
+
+Nur bei Adressen, die Klaviyo als ungültig gesperrt hat (`INVALID_EMAIL`), sendet toern keine E-Mail: Sie würde dort ebenfalls nicht ankommen.
+
+Im Retourenverlauf im Dashboard siehst du bei solchen E-Mails, dass Klaviyo den Kunden gesperrt hat und toern die E-Mail gesendet hat.
+
+<Warning>
+  Hat Klaviyo eine E-Mail in deinem Flow als transaktional freigegeben, sendet Klaviyo sie auch an abgemeldete und manuell gesperrte Kunden. Diese Kunden bekommen die E-Mail dann zweimal: einmal von Klaviyo und einmal von toern.
 </Warning>
 
 ### Interaktive Anleitungen
@@ -165,7 +187,7 @@ Beispiel für `return_items`:
 
 ## Einschränkungen
 
-- Klaviyo und der [toern E-Mail-Editor](/branding/email-templates) sind alternative Wege. Mit Klaviyo verwaltest du Inhalt und Versand in Klaviyo. Mit dem toern-Service passt du die Templates im E-Mail-Editor an.
+- Klaviyo und der [toern E-Mail-Editor](/branding/email-templates) sind alternative Wege. Mit Klaviyo verwaltest du Inhalt und Versand in Klaviyo. Mit dem toern-Service passt du die Templates im E-Mail-Editor an. E-Mails an abgemeldete und gesperrte Kunden sendet toern mit seinen Standardvorlagen.
 - Die Events sind von toern festgelegt.
 - Die mitgegebenen Datenfelder sind auf dieser Seite beschrieben.
 - Aktuell gibt es keine Vorlagen für die Flows der einzelnen Events.

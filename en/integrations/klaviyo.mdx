@@ -9,15 +9,17 @@ With the **Klaviyo integration**, toern automatically sends events to Klaviyo as
 
 ### Create an API key in Klaviyo
 
-You need a **private API key** with the scopes **Read - Accounts** and **Full Access - Events**.
+You need a **private API key** with the scopes **Read - Accounts**, **Full Access - Events** and **Read - Profiles**.
 
 1. Log in to Klaviyo.
 2. Click your user profile at the bottom left of the navigation and select **Settings**.
 3. Go to **API keys** and create a new private API key.
 4. Name the key "toern Integration".
-5. In the scopes table, select **Read - Accounts** and **Full Access - Events**.
+5. In the scopes table, select **Read - Accounts**, **Full Access - Events** and **Read - Profiles**.
 6. Click **Create** in the top right corner.
 7. Reveal the new private key and copy it.
+
+toern needs **Read - Profiles** to recognize unsubscribed and suppressed customers (see [Unsubscribed and suppressed customers](#unsubscribed-and-suppressed-customers)).
 
 <Frame><img src="/images/docs/Klaviyo/Klavyio01.png" alt="Menu in Klaviyo" /></Frame>
 <Frame><img src="/images/docs/Klaviyo/Klaviyo02.png" alt="API keys in Klaviyo" /></Frame>
@@ -27,18 +29,22 @@ You need a **private API key** with the scopes **Read - Accounts** and **Full Ac
   The private key is only shown once. Copy it right away.
 </Warning>
 
+<Note>
+  Klaviyo can't add scopes to an existing key. If your current key only has **Read - Accounts** and **Full Access - Events**, create a new key with all three scopes and replace the old key in toern.
+</Note>
+
 ### Add the key in toern
 
 1. Open your toern dashboard.
 2. Go to [Settings → Third Party Services → Klaviyo](https://www.admin.re-toern.de/settings/third-party/klaviyo).
-3. Paste the private key from Klaviyo and save it.
+3. Paste the private key from Klaviyo and click **Save key**.
 
 <Frame><img src="/images/docs/Klaviyo/KlaviyoNew01.png" alt="Klaviyo private key in toern" /></Frame>
 
-That's all you need to set up in toern for the connection to work.
+When you save the key, toern checks its scopes right away and shows any that are missing. For security reasons, the saved key isn't shown again. That's all you need to set up in toern for the connection to work.
 
-- **Verify SetUp**: Checks the connection to Klaviyo. If the key has the **Read - Accounts** scope, the check tells you whether toern can send requests to Klaviyo.
-- **Create Test Events**: Sends test events from toern to your Klaviyo account. This helps you while building your flows, for example to send test emails. Afterwards, all events toern sends to Klaviyo are visible in Klaviyo.
+- **Verify setup**: Checks the three scopes of the saved key again. Without **Full Access - Events** or **Read - Accounts**, toern can't send events. Without **Read - Profiles**, events still arrive, but toern doesn't step in for unsubscribed and suppressed customers.
+- **Create test events**: Sends one test event per event type to your Klaviyo account (to `info@re-toern.de`). This helps you build your flows: afterwards you can pick every event as a trigger in Klaviyo. If a test event fails, toern shows you why.
 
 ### Select Klaviyo as email service
 
@@ -52,7 +58,23 @@ To have Klaviyo handle your transactional emails, select Klaviyo as your email s
 From now on, email events are sent directly to Klaviyo.
 
 <Warning>
-  Once Klaviyo is selected as the service, toern no longer sends transactional emails to customers during the return process.
+  Once Klaviyo is selected as the service, toern no longer sends transactional emails to customers during the return process. The only exception is customers Klaviyo has unsubscribed or suppressed.
+</Warning>
+
+### Unsubscribed and suppressed customers
+
+Klaviyo accepts every event, but it doesn't email customers it has suppressed: because they unsubscribed, because you suppressed them, after a bounce or after a spam complaint. So that these customers still get their return emails (the shipping label, for example), toern steps in when your key has the **Read - Profiles** scope:
+
+1. Before each event, toern checks the customer's profile in Klaviyo.
+2. If Klaviyo has suppressed the customer (`UNSUBSCRIBE`, `USER_SUPPRESSED`, `HARD_BOUNCE` or `SPAM_COMPLAINT`), toern still sends the event to Klaviyo. That keeps the history in Klaviyo complete.
+3. toern also sends the email itself, using toern's standard template.
+
+Only for addresses Klaviyo suppressed as invalid (`INVALID_EMAIL`) does toern not send an email: it wouldn't arrive there either.
+
+In the return timeline in the dashboard, such emails show that Klaviyo suppressed the customer and toern sent the email.
+
+<Warning>
+  If Klaviyo approved an email in your flow as transactional, Klaviyo also sends it to unsubscribed and manually suppressed customers. These customers then get the email twice: once from Klaviyo and once from toern.
 </Warning>
 
 ### Interactive guides
@@ -165,7 +187,7 @@ Example for `return_items`:
 
 ## Limitations
 
-- Klaviyo and the [toern email editor](/en/branding/email-templates) are alternatives. With Klaviyo, you manage content and sending in Klaviyo. With the toern service, you customize the templates in the email editor.
+- Klaviyo and the [toern email editor](/en/branding/email-templates) are alternatives. With Klaviyo, you manage content and sending in Klaviyo. With the toern service, you customize the templates in the email editor. toern emails unsubscribed and suppressed customers with its standard templates.
 - The events are defined by toern.
 - The included data fields are described on this page.
 - There are currently no templates for the flows of the individual events.
