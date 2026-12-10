@@ -46,52 +46,68 @@ Für jede Erstattung legt toern einen eigenen Eintrag an. Der Schlüssel beginnt
 Der Wert ist ein JSON-Objekt. Shopify zeigt es in einer einzigen Zeile an:
 
 ```json
-{"return":"R1","gift_card_total":{"amount":"53.90","currency_code":"EUR"},"bonus_gift_card":{"amount":"4.90","currency_code":"EUR"},"bonus_percentage":"10"}
+{"version":1,"return_label":"R1","refund_id":"gid://shopify/Refund/1023456789","gift_card_id":"gid://shopify/GiftCard/123456789","refunded_at":"2026-12-10T14:03:12.345Z","gift_card_total":{"amount":"53.90","currency_code":"EUR"},"gift_card_bonus":{"amount":"4.90","currency_code":"EUR"},"gift_card_bonus_percentage":10}
 ```
 
 Zur besseren Lesbarkeit zeigen wir die Beispiele auf dieser Seite mit Zeilenumbrüchen:
 
 ```json
 {
-  "return": "R1",
+  "version": 1,
+  "return_label": "R1",
+  "refund_id": "gid://shopify/Refund/1023456789",
+  "gift_card_id": "gid://shopify/GiftCard/123456789",
+  "refunded_at": "2026-12-10T14:03:12.345Z",
   "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
-  "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
-  "bonus_percentage": "10"
+  "gift_card_bonus": { "amount": "4.90", "currency_code": "EUR" },
+  "gift_card_bonus_percentage": 10
 }
 ```
 
 ### So sind die Beträge aufgebaut
 
 - **Jeder Betrag hat dieselbe Form:** `{"amount": "49.00", "currency_code": "EUR"}`. `amount` ist ein Text mit zwei Nachkommastellen und Punkt als Dezimaltrennzeichen. `currency_code` ist der dreistellige Währungscode nach ISO 4217.
-- **Alle Beträge sind in deiner Shop-Währung.** Das gilt auch, wenn deine Kundin oder dein Kunde in einer anderen Währung bezahlt hat. Beträge, die toern in der Zahlungswährung berechnet, rechnet toern mit dem Wechselkurs der Bestellung um, genau wie Shopify.
-- **Nur Beträge, die nicht 0 sind, stehen im JSON.** Fehlt ein Schlüssel, ist der Betrag 0. Einzige Ausnahme: `refund_total` steht bei einer Erstattung auf das Zahlungsmittel immer im JSON, auch wenn es 0,00 ist.
-- **`refund_by_gateway` enthält mehrere Beträge:** einen je Zahlungsart, mit dem Namen der Zahlungsart als Schlüssel. Zusammen ergeben sie `refund_total`.
-- **Abzüge sind positive Beträge.** `exchange_reduction` mit `10.00` bedeutet: 10,00 wurden abgezogen. Der Abzug ist bereits in `refund_total` beziehungsweise `gift_card_total` berücksichtigt.
-- **Nur ein Schlüssel hat ein Vorzeichen:** `buy_x_get_y_adjustment` kann positiv oder negativ sein (siehe unten).
-- **Das JSON ist keine vollständige Abrechnung.** Der Wert der retournierten Artikel steht nicht darin. Die Beträge ergeben in der Summe also nicht `refund_total`, nur die in `refund_by_gateway`. Die vollständige Aufschlüsselung mit allen Artikeln siehst du im toern Dashboard.
+- **Alle Beträge sind in deiner Shop-Währung.** Das gilt auch, wenn deine Kundin oder dein Kunde in einer anderen Währung bezahlt hat. Bei einer Erstattung auf das Zahlungsmittel berechnet toern `bundle_reduction`, `earlier_refunds_reduction`, `raise_used_for_fees` und `raise_not_refundable` in der Zahlungswährung und rechnet sie mit dem Wechselkurs um, der sich aus den Artikelpreisen der Bestellung ergibt. Bei Bestellungen in einer anderen Währung sind diese vier Beträge deshalb Näherungswerte und können um wenige Cent von Shopifys eigener Umrechnung abweichen.
+- **Nur Beträge, die nicht 0 sind, stehen im JSON.** Fehlt ein Schlüssel, ist der Betrag 0. Einzige Ausnahme: `refunded_to_payment` steht bei einer Erstattung auf das Zahlungsmittel immer im JSON, auch wenn es 0,00 ist.
+- **Die Namen folgen festen Mustern:** `refunded_…` ist, was erstattet wurde. `gift_card_…` gehört zum ausgestellten Gutschein. `…_reduction` hat die Erstattung verringert und ist ein positiver Betrag: `exchange_reduction` mit `10.00` bedeutet, 10,00 wurden abgezogen. Der Abzug ist bereits in `refunded_to_payment` beziehungsweise `gift_card_total` berücksichtigt. `raise_…` gehört zu einer Erhöhung (siehe unten).
+- **Nur ein Betrag hat ein Vorzeichen:** `buy_x_get_y_difference` kann positiv oder negativ sein.
+- **`refunded_by_gateway` ist eine Liste** mit einem Eintrag je Zahlungsart. Zusammen ergeben die Einträge `refunded_to_payment`.
+- **Das JSON ist keine vollständige Abrechnung.** Der Wert der retournierten Artikel steht nicht darin. Die Beträge ergeben in der Summe also nicht `refunded_to_payment`, nur die in `refunded_by_gateway`. Die vollständige Aufschlüsselung mit allen Artikeln siehst du im toern Dashboard.
 
 ### Alle Schlüssel
 
 | Schlüssel | Bedeutung |
 | --- | --- |
-| `return` | Die Retourennummer wie im toern Dashboard, zum Beispiel `R1`. Bei der Retoure einer Ersatzbestellung zusätzlich mit deren Bestellnummer, zum Beispiel `#1235-R1` (siehe [Retouren von Ersatzbestellungen](#retouren-von-ersatzbestellungen)). Das ist kein Betrag. |
-| `refund_total` | Der Betrag, den Shopify mit dieser Erstattung auf die Zahlungsmittel der Bestellung zurückerstattet hat. Zahlungen, die dein Zahlungsanbieter noch bearbeitet, sind enthalten. Bei einer Erstattung auf das Zahlungsmittel immer vorhanden, auch wenn es 0,00 ist, zum Beispiel weil die Retourengebühr den ganzen Betrag aufbraucht. Bei einer Gutschein-Erstattung nur, wenn Shopify zusätzlich Geld erstattet hat. |
-| `refund_by_gateway` | `refund_total` aufgeteilt nach Zahlungsart. Der Schlüssel ist der Name der Zahlungsart, wie Shopify ihn in der Bestellung führt, zum Beispiel `shopify_payments`, `paypal`, `Klarna` oder `gift_card`. `gift_card` bedeutet hier: zurück auf den Gutschein, mit dem deine Kundin oder dein Kunde bezahlt hat. Das ist etwas anderes als `gift_card_total`, ein neu ausgestellter Gutschein. Fehlt, wenn kein Geld erstattet wurde. |
+| `version` | Die Version des Formats, als Zahl. Derzeit `1`, siehe [Version](#version). |
+| `return_label` | Die Retourennummer wie im toern Dashboard, zum Beispiel `R1`. Bei der Retoure einer Ersatzbestellung zusätzlich mit deren Bestellnummer, zum Beispiel `#1235-R1` (siehe [Retouren von Ersatzbestellungen](#retouren-von-ersatzbestellungen)). |
+| `refund_id` | Die ID der Erstattung in Shopify, zum Beispiel `gid://shopify/Refund/1023456789`. Damit verknüpfst du den Eintrag mit der Erstattung in der Shopify Admin API. Die Zahl am Ende ist die ID der REST Admin API. Fehlt, wenn in Shopify keine Erstattung angelegt wurde, zum Beispiel weil nichts auszuzahlen war. |
+| `gift_card_id` | Die ID des ausgestellten Gutscheins in Shopify, zum Beispiel `gid://shopify/GiftCard/123456789`. Nur bei Gutschein-Erstattungen. |
+| `refunded_at` | Wann toern die Erstattung ausgeführt hat, im Format ISO 8601 in UTC, zum Beispiel `2026-12-10T14:03:12.345Z`. |
+| `refunded_to_payment` | Der Betrag, der mit dieser Erstattung auf die Zahlungsmittel der Bestellung zurückging. Ein ausgestellter Gutschein ist nicht enthalten, er steht in `gift_card_total`. Zahlungen, die dein Zahlungsanbieter noch bearbeitet, sind enthalten. Bei einer Erstattung auf das Zahlungsmittel immer vorhanden, auch wenn es 0,00 ist, zum Beispiel weil die Retourengebühr den ganzen Betrag aufbraucht. Bei einer Gutschein-Erstattung nur, wenn zusätzlich Geld erstattet wurde. |
+| `refunded_by_gateway` | `refunded_to_payment` aufgeteilt nach Zahlungsart, als Liste mit je einem Eintrag `{"gateway": "paypal", "amount": "34.95", "currency_code": "EUR"}`. `gateway` ist der Name der Zahlungsart, wie Shopify ihn in der Bestellung führt, zum Beispiel `shopify_payments`, `paypal`, `Klarna` oder `gift_card`. `gift_card` bedeutet hier: zurück auf den Gutschein, mit dem deine Kundin oder dein Kunde bezahlt hat. Das ist etwas anderes als `gift_card_total`, ein neu ausgestellter Gutschein. Fehlt, wenn kein Geld erstattet wurde. |
 | `gift_card_total` | Der Wert des ausgestellten Gutscheins, der Bonus ist darin enthalten. |
-| `bonus_gift_card` | Der Bonus, der in `gift_card_total` enthalten ist. |
-| `bonus_percentage` | Der Bonus in Prozent, als Text, zum Beispiel `"10"` oder `"12.5"`. Das ist kein Betrag und hat deshalb keinen `currency_code`. |
+| `gift_card_bonus` | Der Bonus, der in `gift_card_total` enthalten ist. |
+| `gift_card_bonus_percentage` | Der Bonus in Prozent, als Zahl, zum Beispiel `10` oder `12.5`. Das ist kein Betrag und hat deshalb keinen `currency_code`. |
+| `refunded_shipping` | Die erstatteten Versandkosten. |
+| `refunded_duties` | Die erstatteten Zölle. |
 | `return_fee` | Die Retourengebühr. Bei einer automatischen Erstattung ist das die Gebühr der Retoure in Shopify. Bei einer manuellen Erstattung ist es die Gebühr, die im toern Dashboard eingetragen wurde. |
-| `shipping_refund` | Die erstatteten Versandkosten. |
-| `duties_refund` | Die erstatteten Zölle. |
 | `exchange_reduction` | Der Wert der umgetauschten Artikel. Für sie bekommt deine Kundin oder dein Kunde Ersatzartikel statt Geld. Das gilt für den nativen Shopify-Umtausch und für die 0-Euro-Ersatzbestellung. |
 | `set_reduction` | Der Betrag, der für behaltene Einzelartikel eines teilweise retournierten Sets einbehalten wurde. Mehr dazu unter [Sets](/returns/sets). |
 | `bundle_reduction` | Der Betrag, der für behaltene Artikel eines teilweise retournierten Shopify-Bundles einbehalten wurde: die Differenz zwischen Bundle-Preis und aktuellem Shop-Preis. |
-| `buy_x_get_y_adjustment` | Die Korrektur bei Kaufe-X-erhalte-Y-Rabatten und, falls aktiviert, Kaching-Bundles-Deals. toern verteilt den Rabatt auf alle Artikel des Deals. **Negativ:** Es wurde weniger erstattet, als Shopify vorgeschlagen hat. **Positiv:** Es wurde mehr erstattet, zum Beispiel weil nur der Gratisartikel retourniert wurde. |
-| `earlier_refunds_deduction` | Shopify hat in seinem Erstattungsvorschlag auch Beträge früherer Erstattungen dieser Bestellung erhalten, die damals nicht ausgezahlt wurden. toern zieht diesen Teil ab, damit jede Erstattung nur ihre eigene Retoure erstattet. |
-| `fees_covered_by_increase` | Der Teil einer Erhöhung (siehe `buy_x_get_y_adjustment`), mit dem offene Gebühren dieser Retoure verrechnet wurden. |
-| `increase_not_refunded` | Der Teil einer Erhöhung, der nicht erstattet werden konnte, weil die Zahlungen der Bestellung bereits vollständig erstattet sind. |
+| `earlier_refunds_reduction` | Shopify hat in seinem Erstattungsvorschlag auch Beträge früherer Erstattungen dieser Bestellung enthalten, die damals nicht ausgezahlt wurden. toern zieht diesen Teil ab, damit jede Erstattung nur ihre eigene Retoure erstattet. |
+| `buy_x_get_y_difference` | Wie viel toern bei Kaufe-X-erhalte-Y-Rabatten und, falls aktiviert, Kaching-Bundles-Deals anders erstattet hat, als Shopify vorgeschlagen hat. toern verteilt den Rabatt auf alle Artikel des Deals. **Negativ:** Es wurde weniger erstattet. **Positiv:** Es wurde mehr erstattet, zum Beispiel weil nur der Gratisartikel retourniert wurde. |
+| `raise_used_for_fees` | Der Teil einer Erhöhung (siehe unten), mit dem offene Gebühren dieser Retoure verrechnet wurden. Er wurde nicht ausgezahlt. |
+| `raise_not_refundable` | Der Teil einer Erhöhung (siehe unten), der nicht erstattet werden konnte, weil die Zahlungen der Bestellung bereits vollständig erstattet sind. |
 
-Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel können in Zukunft hinzukommen. Lies die Beträge deshalb über ihren Namen aus, nicht über ihre Position.
+Die Schlüssel stehen immer in dieser Reihenfolge im JSON.
+
+### Erhöhungen
+
+Eine Erhöhung entsteht, wenn toerns Erstattungsregeln mehr erstatten, als Shopify vorgeschlagen hat. Derzeit passiert das nur bei Kaufe-X-erhalte-Y-Rabatten, erkennbar an einem positiven `buy_x_get_y_difference`. Die Erhöhung geht zuerst an offene Gebühren dieser Retoure (`raise_used_for_fees`). Was übrig ist, erstattet toern zusätzlich. Sind die Zahlungen der Bestellung schon vollständig erstattet, steht der Rest in `raise_not_refundable`.
+
+### Version
+
+`version` gibt an, wie das JSON aufgebaut ist. toern erhöht die Version, wenn ein Schlüssel umbenannt oder entfernt wird oder seine Bedeutung ändert. Neue Schlüssel können jederzeit hinzukommen, ohne dass sich die Version ändert. Prüfe in deiner Auswertung deshalb `version` und lies die Beträge über ihren Namen aus, nicht über ihre Position.
 
 ### Beispiele
 
@@ -101,13 +117,16 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "40.05", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "40.05", "currency_code": "EUR" }
-      },
-      "return_fee": { "amount": "4.95", "currency_code": "EUR" },
-      "shipping_refund": { "amount": "4.90", "currency_code": "EUR" }
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "40.05", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "40.05", "currency_code": "EUR" }
+      ],
+      "refunded_shipping": { "amount": "4.90", "currency_code": "EUR" },
+      "return_fee": { "amount": "4.95", "currency_code": "EUR" }
     }
     ```
   </Tab>
@@ -116,24 +135,31 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "50.00", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "35.00", "currency_code": "EUR" },
-        "gift_card": { "amount": "15.00", "currency_code": "EUR" }
-      }
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "50.00", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "35.00", "currency_code": "EUR" },
+        { "gateway": "gift_card", "amount": "15.00", "currency_code": "EUR" }
+      ]
     }
     ```
   </Tab>
   <Tab title="Gutschein mit Bonus">
-    Der Kunde hat einen Gutschein mit 10 % Bonus gewählt. Der Gutschein ist 53,90 EUR wert, 4,90 EUR davon sind Bonus. Da kein Geld auf das Zahlungsmittel erstattet wurde, fehlt `refund_total`.
+    Der Kunde hat einen Gutschein mit 10 % Bonus gewählt. Der Gutschein ist 53,90 EUR wert, 4,90 EUR davon sind Bonus. Da kein Geld auf das Zahlungsmittel erstattet wurde, fehlt `refunded_to_payment`.
 
     ```json
     {
-      "return": "R1",
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "gift_card_id": "gid://shopify/GiftCard/123456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
       "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
-      "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
-      "bonus_percentage": "10"
+      "gift_card_bonus": { "amount": "4.90", "currency_code": "EUR" },
+      "gift_card_bonus_percentage": 10
     }
     ```
   </Tab>
@@ -142,11 +168,14 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
     ```json
     {
-      "return": "R2",
-      "refund_total": { "amount": "34.95", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "paypal": { "amount": "34.95", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R2",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "34.95", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "paypal", "amount": "34.95", "currency_code": "EUR" }
+      ],
       "return_fee": { "amount": "4.95", "currency_code": "EUR" },
       "exchange_reduction": { "amount": "39.90", "currency_code": "EUR" }
     }
@@ -157,13 +186,16 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "45.00", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "45.00", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "45.00", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "45.00", "currency_code": "EUR" }
+      ],
       "set_reduction": { "amount": "15.00", "currency_code": "EUR" },
-      "buy_x_get_y_adjustment": { "amount": "-10.00", "currency_code": "EUR" }
+      "buy_x_get_y_difference": { "amount": "-10.00", "currency_code": "EUR" }
     }
     ```
   </Tab>
@@ -172,11 +204,14 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "61.20", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "61.20", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "61.20", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "61.20", "currency_code": "EUR" }
+      ],
       "return_fee": { "amount": "5.00", "currency_code": "EUR" }
     }
     ```
@@ -185,7 +220,7 @@ Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel könn
 
 ### Mehrere Erstattungen und Retouren
 
-Jede Erstattung bekommt einen eigenen Schlüssel. Bestehende Einträge überschreibt toern nie.
+Jede Erstattung bekommt einen eigenen Schlüssel, auch wenn ihre Beträge genau denen einer früheren Erstattung gleichen. Du unterscheidest sie an `refund_id` beziehungsweise `gift_card_id`. Einträge anderer Erstattungen überschreibt toern nie.
 
 | Schlüssel | Bedeutung |
 | --- | --- |
@@ -204,7 +239,7 @@ Um alle Erstattungen einer Bestellung auszuwerten, lies alle Schlüssel, die mit
 
 Schickt deine Kundin einen Ersatzartikel aus einer 0-Euro-Ersatzbestellung zurück, hängt der Ort des Eintrags von der Erstattungsart ab:
 
-- **Erstattung auf das Zahlungsmittel:** Das Geld wurde in der ursprünglichen Bestellung bezahlt, deshalb erstattet toern es dort. Der Eintrag steht in der **ursprünglichen Bestellung**. Der Schlüssel enthält die Nummer der Ersatzbestellung, zum Beispiel `Toern-Refund-#1235-R1` für die Retoure R1 der Ersatzbestellung #1235. Auch `return` im JSON ist dann `#1235-R1`.
+- **Erstattung auf das Zahlungsmittel:** Das Geld wurde in der ursprünglichen Bestellung bezahlt, deshalb erstattet toern es dort. Der Eintrag steht in der **ursprünglichen Bestellung**. Der Schlüssel enthält die Nummer der Ersatzbestellung, zum Beispiel `Toern-Refund-#1235-R1` für die Retoure R1 der Ersatzbestellung #1235. Auch `return_label` im JSON ist dann `#1235-R1`.
 - **Gutschein:** Der Eintrag steht zusammen mit dem `Gift-Card`-Link in der **Ersatzbestellung**, zum Beispiel als `Toern-Refund-R1`.
 
 ## Return-Note
@@ -286,7 +321,7 @@ In Webhooks wie `orders/updated` und in der REST Admin API heißen sie `note_att
 
 ```json
 "note_attributes": [
-  { "name": "Toern-Refund-R1", "value": "{\"return\":\"R1\",\"refund_total\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"},\"refund_by_gateway\":{\"shopify_payments\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"}}}" }
+  { "name": "Toern-Refund-R1", "value": "{\"version\":1,\"return_label\":\"R1\",\"refund_id\":\"gid://shopify/Refund/1023456789\",\"refunded_at\":\"2026-12-10T14:03:12.345Z\",\"refunded_to_payment\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"},\"refunded_by_gateway\":[{\"gateway\":\"shopify_payments\",\"amount\":\"40.05\",\"currency_code\":\"EUR\"}],\"refunded_shipping\":{\"amount\":\"4.90\",\"currency_code\":\"EUR\"},\"return_fee\":{\"amount\":\"4.95\",\"currency_code\":\"EUR\"}}" }
 ]
 ```
 
@@ -297,12 +332,13 @@ Der Wert ist ein Text, der das JSON enthält. Wandle ihn mit einem JSON-Parser i
 ```javascript
 const refunds = order.customAttributes
   .filter(({ key }) => key.startsWith("Toern-Refund-"))
-  .map(({ value }) => JSON.parse(value));
+  .map(({ value }) => JSON.parse(value))
+  .filter((refund) => refund.version === 1);
 
 const amountOf = (money) => parseFloat(money?.amount || "0");
 
 const refunded = refunds.reduce(
-  (sum, refund) => sum + amountOf(refund.refund_total),
+  (sum, refund) => sum + amountOf(refund.refunded_to_payment),
   0
 );
 const giftCards = refunds.reduce(
@@ -312,8 +348,9 @@ const giftCards = refunds.reduce(
 
 const byPaymentMethod = {};
 for (const refund of refunds) {
-  for (const [gateway, money] of Object.entries(refund.refund_by_gateway || {})) {
-    byPaymentMethod[gateway] = (byPaymentMethod[gateway] || 0) + amountOf(money);
+  for (const payment of refund.refunded_by_gateway || []) {
+    byPaymentMethod[payment.gateway] =
+      (byPaymentMethod[payment.gateway] || 0) + amountOf(payment);
   }
 }
 ```

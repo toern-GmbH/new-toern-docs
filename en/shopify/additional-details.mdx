@@ -46,52 +46,68 @@ toern adds a separate entry for every refund. The key starts with `Toern-Refund-
 The value is a JSON object. Shopify shows it on a single line:
 
 ```json
-{"return":"R1","gift_card_total":{"amount":"53.90","currency_code":"EUR"},"bonus_gift_card":{"amount":"4.90","currency_code":"EUR"},"bonus_percentage":"10"}
+{"version":1,"return_label":"R1","refund_id":"gid://shopify/Refund/1023456789","gift_card_id":"gid://shopify/GiftCard/123456789","refunded_at":"2026-12-10T14:03:12.345Z","gift_card_total":{"amount":"53.90","currency_code":"EUR"},"gift_card_bonus":{"amount":"4.90","currency_code":"EUR"},"gift_card_bonus_percentage":10}
 ```
 
 For readability, the examples on this page are shown with line breaks:
 
 ```json
 {
-  "return": "R1",
+  "version": 1,
+  "return_label": "R1",
+  "refund_id": "gid://shopify/Refund/1023456789",
+  "gift_card_id": "gid://shopify/GiftCard/123456789",
+  "refunded_at": "2026-12-10T14:03:12.345Z",
   "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
-  "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
-  "bonus_percentage": "10"
+  "gift_card_bonus": { "amount": "4.90", "currency_code": "EUR" },
+  "gift_card_bonus_percentage": 10
 }
 ```
 
 ### How the amounts are structured
 
 - **Every amount has the same shape:** `{"amount": "49.00", "currency_code": "EUR"}`. `amount` is a string with two decimal places and a dot as decimal separator. `currency_code` is the three-letter ISO 4217 currency code.
-- **All amounts are in your shop currency.** This also applies when your customer paid in another currency. Amounts that toern calculates in the payment currency are converted at the order's exchange rate, just like Shopify does.
-- **Only amounts that aren't 0 are in the JSON.** A missing key means the amount is 0. The one exception: `refund_total` is always included for a refund to the payment method, even when it's 0.00.
-- **`refund_by_gateway` holds several amounts:** one per payment method, with the payment method's name as the key. Together they add up to `refund_total`.
-- **Deductions are positive amounts.** `exchange_reduction` with `10.00` means 10.00 was deducted. The deduction is already reflected in `refund_total` or `gift_card_total`.
-- **Only one key has a sign:** `buy_x_get_y_adjustment` can be positive or negative (see below).
-- **The JSON isn't a full statement.** The value of the returned items isn't part of it, so the amounts don't add up to `refund_total`. Only those in `refund_by_gateway` do. You see the full breakdown with all items in the toern Dashboard.
+- **All amounts are in your shop currency.** This also applies when your customer paid in another currency. For a refund to the payment method, toern calculates `bundle_reduction`, `earlier_refunds_reduction`, `raise_used_for_fees` and `raise_not_refundable` in the payment currency and converts them at the exchange rate that follows from the order's item prices. For orders in another currency, these four amounts are therefore approximate and can differ from Shopify's own conversion by a few cents.
+- **Only amounts that aren't 0 are in the JSON.** A missing key means the amount is 0. The one exception: `refunded_to_payment` is always included for a refund to the payment method, even when it's 0.00.
+- **Names follow fixed patterns:** `refunded_…` is what was refunded. `gift_card_…` belongs to the issued gift card. `…_reduction` lowered the refund and is a positive amount: `exchange_reduction` with `10.00` means 10.00 was deducted. The deduction is already reflected in `refunded_to_payment` or `gift_card_total`. `raise_…` belongs to a [raise](#raises).
+- **Only one amount has a sign:** `buy_x_get_y_difference` can be positive or negative.
+- **`refunded_by_gateway` is a list** with one entry per payment method. Together the entries add up to `refunded_to_payment`.
+- **The JSON isn't a full statement.** The value of the returned items isn't part of it, so the amounts don't add up to `refunded_to_payment`. Only those in `refunded_by_gateway` do. You see the full breakdown with all items in the toern Dashboard.
 
 ### All keys
 
 | Key | Meaning |
 | --- | --- |
-| `return` | The return number as in the toern Dashboard, for example `R1`. For the return of a replacement order, it also includes that order's number, for example `#1235-R1` (see [Returns of replacement orders](#returns-of-replacement-orders)). This isn't an amount. |
-| `refund_total` | The amount Shopify refunded to the order's payment methods with this refund. Payments your payment provider is still processing are included. Always included for a refund to the payment method, even when it's 0.00, for example because the return fee used up the whole amount. For a gift card refund, only included when Shopify also refunded money. |
-| `refund_by_gateway` | `refund_total` split by payment method. The key is the payment method's name as Shopify lists it on the order, for example `shopify_payments`, `paypal`, `Klarna` or `gift_card`. Here, `gift_card` means back onto the gift card your customer paid with. That's not the same as `gift_card_total`, a newly issued gift card. Missing when no money was refunded. |
+| `version` | The format's version, as a number. Currently `1`, see [Version](#version). |
+| `return_label` | The return number as in the toern Dashboard, for example `R1`. For the return of a replacement order, it also includes that order's number, for example `#1235-R1` (see [Returns of replacement orders](#returns-of-replacement-orders)). |
+| `refund_id` | The refund's ID in Shopify, for example `gid://shopify/Refund/1023456789`. Use it to link the entry to the refund in the Shopify Admin API. The number at the end is the REST Admin API ID. Missing when no refund was created in Shopify, for example because there was nothing to pay out. |
+| `gift_card_id` | The issued gift card's ID in Shopify, for example `gid://shopify/GiftCard/123456789`. Only for gift card refunds. |
+| `refunded_at` | When toern carried out the refund, in ISO 8601 format in UTC, for example `2026-12-10T14:03:12.345Z`. |
+| `refunded_to_payment` | The amount that went back to the order's payment methods with this refund. An issued gift card isn't included, it's in `gift_card_total`. Payments your payment provider is still processing are included. Always included for a refund to the payment method, even when it's 0.00, for example because the return fee used up the whole amount. For a gift card refund, only included when money was refunded as well. |
+| `refunded_by_gateway` | `refunded_to_payment` split by payment method, as a list with one entry `{"gateway": "paypal", "amount": "34.95", "currency_code": "EUR"}` each. `gateway` is the payment method's name as Shopify lists it on the order, for example `shopify_payments`, `paypal`, `Klarna` or `gift_card`. Here, `gift_card` means back onto the gift card your customer paid with. That's not the same as `gift_card_total`, a newly issued gift card. Missing when no money was refunded. |
 | `gift_card_total` | The value of the issued gift card, including the bonus. |
-| `bonus_gift_card` | The bonus included in `gift_card_total`. |
-| `bonus_percentage` | The bonus as a percentage, as a string, for example `"10"` or `"12.5"`. This isn't an amount, so it has no `currency_code`. |
+| `gift_card_bonus` | The bonus included in `gift_card_total`. |
+| `gift_card_bonus_percentage` | The bonus as a percentage, as a number, for example `10` or `12.5`. This isn't an amount, so it has no `currency_code`. |
+| `refunded_shipping` | The refunded shipping costs. |
+| `refunded_duties` | The refunded duties. |
 | `return_fee` | The return fee. For an automatic refund, this is the fee of the return in Shopify. For a manual refund, it's the fee entered in the toern Dashboard. |
-| `shipping_refund` | The refunded shipping costs. |
-| `duties_refund` | The refunded duties. |
 | `exchange_reduction` | The value of the exchanged items. Your customer receives replacement items for them instead of money. This applies to both the native Shopify exchange and the 0 EUR replacement order. |
 | `set_reduction` | The amount withheld for kept items of a partially returned set. Learn more under [Sets](/en/returns/sets). |
 | `bundle_reduction` | The amount withheld for kept items of a partially returned Shopify bundle: the difference between the bundle price and the current shop price. |
-| `buy_x_get_y_adjustment` | The correction for Buy X Get Y discounts and, if enabled, Kaching Bundles deals. toern spreads the discount across all items of the deal. **Negative:** less was refunded than Shopify suggested. **Positive:** more was refunded, for example because only the free item was returned. |
-| `earlier_refunds_deduction` | Shopify's refund suggestion also contained amounts from earlier refunds of this order that weren't paid out at the time. toern deducts this part, so each refund only refunds its own return. |
-| `fees_covered_by_increase` | The part of an increase (see `buy_x_get_y_adjustment`) used to settle open fees of this return. |
-| `increase_not_refunded` | The part of an increase that couldn't be refunded because the order's payments are already fully refunded. |
+| `earlier_refunds_reduction` | Shopify's refund suggestion also contained amounts from earlier refunds of this order that weren't paid out at the time. toern deducts this part, so each refund only refunds its own return. |
+| `buy_x_get_y_difference` | How much toern refunded differently from Shopify's suggestion for Buy X Get Y discounts and, if enabled, Kaching Bundles deals. toern spreads the discount across all items of the deal. **Negative:** less was refunded. **Positive:** more was refunded, for example because only the free item was returned. |
+| `raise_used_for_fees` | The part of a [raise](#raises) used to settle open fees of this return. It wasn't paid out. |
+| `raise_not_refundable` | The part of a [raise](#raises) that couldn't be refunded because the order's payments are already fully refunded. |
 
-The keys always appear in this order in the JSON. New keys may be added in the future, so read the amounts by their name, not by their position.
+The keys always appear in this order in the JSON.
+
+### Raises
+
+A raise happens when toern's refund rules refund more than Shopify suggested. Currently this only happens with Buy X Get Y discounts, shown by a positive `buy_x_get_y_difference`. The raise first goes to open fees of this return (`raise_used_for_fees`). toern refunds what's left on top. If the order's payments are already fully refunded, the rest is in `raise_not_refundable`.
+
+### Version
+
+`version` tells you how the JSON is structured. toern raises the version when a key is renamed or removed or its meaning changes. New keys can be added at any time without changing the version. So check `version` when you read the JSON, and read amounts by their name, not by their position.
 
 ### Examples
 
@@ -101,13 +117,16 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "40.05", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "40.05", "currency_code": "EUR" }
-      },
-      "return_fee": { "amount": "4.95", "currency_code": "EUR" },
-      "shipping_refund": { "amount": "4.90", "currency_code": "EUR" }
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "40.05", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "40.05", "currency_code": "EUR" }
+      ],
+      "refunded_shipping": { "amount": "4.90", "currency_code": "EUR" },
+      "return_fee": { "amount": "4.95", "currency_code": "EUR" }
     }
     ```
   </Tab>
@@ -116,24 +135,31 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "50.00", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "35.00", "currency_code": "EUR" },
-        "gift_card": { "amount": "15.00", "currency_code": "EUR" }
-      }
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "50.00", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "35.00", "currency_code": "EUR" },
+        { "gateway": "gift_card", "amount": "15.00", "currency_code": "EUR" }
+      ]
     }
     ```
   </Tab>
   <Tab title="Gift card with bonus">
-    The customer chose a gift card with a 10% bonus. The gift card is worth 53.90 EUR, 4.90 EUR of which is bonus. Since no money was refunded to the payment method, `refund_total` is missing.
+    The customer chose a gift card with a 10% bonus. The gift card is worth 53.90 EUR, 4.90 EUR of which is bonus. Since no money was refunded to the payment method, `refunded_to_payment` is missing.
 
     ```json
     {
-      "return": "R1",
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "gift_card_id": "gid://shopify/GiftCard/123456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
       "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
-      "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
-      "bonus_percentage": "10"
+      "gift_card_bonus": { "amount": "4.90", "currency_code": "EUR" },
+      "gift_card_bonus_percentage": 10
     }
     ```
   </Tab>
@@ -142,11 +168,14 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
     ```json
     {
-      "return": "R2",
-      "refund_total": { "amount": "34.95", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "paypal": { "amount": "34.95", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R2",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "34.95", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "paypal", "amount": "34.95", "currency_code": "EUR" }
+      ],
       "return_fee": { "amount": "4.95", "currency_code": "EUR" },
       "exchange_reduction": { "amount": "39.90", "currency_code": "EUR" }
     }
@@ -157,13 +186,16 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "45.00", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "45.00", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "45.00", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "45.00", "currency_code": "EUR" }
+      ],
       "set_reduction": { "amount": "15.00", "currency_code": "EUR" },
-      "buy_x_get_y_adjustment": { "amount": "-10.00", "currency_code": "EUR" }
+      "buy_x_get_y_difference": { "amount": "-10.00", "currency_code": "EUR" }
     }
     ```
   </Tab>
@@ -172,11 +204,14 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
     ```json
     {
-      "return": "R1",
-      "refund_total": { "amount": "61.20", "currency_code": "EUR" },
-      "refund_by_gateway": {
-        "shopify_payments": { "amount": "61.20", "currency_code": "EUR" }
-      },
+      "version": 1,
+      "return_label": "R1",
+      "refund_id": "gid://shopify/Refund/1023456789",
+      "refunded_at": "2026-12-10T14:03:12.345Z",
+      "refunded_to_payment": { "amount": "61.20", "currency_code": "EUR" },
+      "refunded_by_gateway": [
+        { "gateway": "shopify_payments", "amount": "61.20", "currency_code": "EUR" }
+      ],
       "return_fee": { "amount": "5.00", "currency_code": "EUR" }
     }
     ```
@@ -185,7 +220,7 @@ The keys always appear in this order in the JSON. New keys may be added in the f
 
 ### Multiple refunds and returns
 
-Every refund gets its own key. toern never overwrites existing entries.
+Every refund gets its own key, even when its amounts are exactly the same as an earlier refund's. You tell them apart by `refund_id` or `gift_card_id`. toern never overwrites the entries of other refunds.
 
 | Key | Meaning |
 | --- | --- |
@@ -204,7 +239,7 @@ To evaluate all refunds of an order, read every key that starts with `Toern-Refu
 
 When your customer returns a replacement item from a 0 EUR replacement order, where the entry goes depends on the refund type:
 
-- **Refund to the payment method:** The money was paid in the original order, so toern refunds it there. The entry is in the **original order**. The key includes the number of the replacement order, for example `Toern-Refund-#1235-R1` for return R1 of replacement order #1235. `return` in the JSON is then `#1235-R1` as well.
+- **Refund to the payment method:** The money was paid in the original order, so toern refunds it there. The entry is in the **original order**. The key includes the number of the replacement order, for example `Toern-Refund-#1235-R1` for return R1 of replacement order #1235. `return_label` in the JSON is then `#1235-R1` as well.
 - **Gift card:** The entry is in the **replacement order**, together with the `Gift-Card` link, for example as `Toern-Refund-R1`.
 
 ## Return-Note
@@ -286,7 +321,7 @@ In webhooks such as `orders/updated` and in the REST Admin API, they're called `
 
 ```json
 "note_attributes": [
-  { "name": "Toern-Refund-R1", "value": "{\"return\":\"R1\",\"refund_total\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"},\"refund_by_gateway\":{\"shopify_payments\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"}}}" }
+  { "name": "Toern-Refund-R1", "value": "{\"version\":1,\"return_label\":\"R1\",\"refund_id\":\"gid://shopify/Refund/1023456789\",\"refunded_at\":\"2026-12-10T14:03:12.345Z\",\"refunded_to_payment\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"},\"refunded_by_gateway\":[{\"gateway\":\"shopify_payments\",\"amount\":\"40.05\",\"currency_code\":\"EUR\"}],\"refunded_shipping\":{\"amount\":\"4.90\",\"currency_code\":\"EUR\"},\"return_fee\":{\"amount\":\"4.95\",\"currency_code\":\"EUR\"}}" }
 ]
 ```
 
@@ -297,12 +332,13 @@ The value is a string that contains the JSON. Convert it into an object with a J
 ```javascript
 const refunds = order.customAttributes
   .filter(({ key }) => key.startsWith("Toern-Refund-"))
-  .map(({ value }) => JSON.parse(value));
+  .map(({ value }) => JSON.parse(value))
+  .filter((refund) => refund.version === 1);
 
 const amountOf = (money) => parseFloat(money?.amount || "0");
 
 const refunded = refunds.reduce(
-  (sum, refund) => sum + amountOf(refund.refund_total),
+  (sum, refund) => sum + amountOf(refund.refunded_to_payment),
   0
 );
 const giftCards = refunds.reduce(
@@ -312,8 +348,9 @@ const giftCards = refunds.reduce(
 
 const byPaymentMethod = {};
 for (const refund of refunds) {
-  for (const [gateway, money] of Object.entries(refund.refund_by_gateway || {})) {
-    byPaymentMethod[gateway] = (byPaymentMethod[gateway] || 0) + amountOf(money);
+  for (const payment of refund.refunded_by_gateway || []) {
+    byPaymentMethod[payment.gateway] =
+      (byPaymentMethod[payment.gateway] || 0) + amountOf(payment);
   }
 }
 ```
