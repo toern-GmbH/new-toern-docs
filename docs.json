@@ -76,7 +76,12 @@
               {
                 "group": "Shopify",
                 "icon": "shopify",
-                "pages": ["shopify/app", "shopify/plan", "shopify/activity"]
+                "pages": [
+                  "shopify/app",
+                  "shopify/plan",
+                  "shopify/activity",
+                  "shopify/additional-details"
+                ]
               },
               {
                 "group": "toern Dashboard",
@@ -211,7 +216,8 @@
                 "pages": [
                   "en/shopify/app",
                   "en/shopify/plan",
-                  "en/shopify/activity"
+                  "en/shopify/activity",
+                  "en/shopify/additional-details"
                 ]
               },
               {

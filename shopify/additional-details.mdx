@@ -1,0 +1,330 @@
+---
+title: "Zusätzliche Details in Shopify"
+description: "Welche Einträge toern in den zusätzlichen Details deiner Shopify-Bestellungen hinterlegt und wie du die Erstattungsbeträge daraus auslesen kannst."
+---
+
+Jede Shopify-Bestellung hat eine Karte **Zusätzliche Details** (im englischen Shopify-Admin **Additional details**). toern hinterlegt dort Informationen zu Erstattungen, Gutscheinen und Umtäuschen.
+
+Jeder Eintrag besteht aus einem Schlüssel und einem Wert. Du siehst die Einträge direkt auf der Bestelldetailseite im Shopify-Admin. Außerdem kannst du sie über die Shopify-API, über Webhooks oder mit Export-Apps automatisch auslesen.
+
+Die Beträge jeder Erstattung legt toern zusätzlich als JSON ab. So kannst du sie in deiner Buchhaltung, deinem ERP oder deinen Auswertungen weiterverarbeiten, ohne Text auswerten zu müssen.
+
+## Übersicht
+
+| Schlüssel | In welcher Bestellung | Inhalt |
+| --- | --- | --- |
+| `Toern-Refund-R1`, `Toern-Refund-R1-2`, … | Bestellung, in der erstattet wurde | Die Beträge einer Erstattung als JSON |
+| `Return-Note` | Bestellung, in der erstattet wurde | Was die Erstattungsregeln von toern am Betrag geändert haben, als Text |
+| `Gift-Card` | Bestellung der Retoure | Link zum ausgestellten Gutschein im Shopify-Admin |
+| `Toern-Exchange-Order` | Ersatzbestellung | Link zur ursprünglichen Bestellung |
+| `Toern-Exchange-Replacement-Order` | Ursprüngliche Bestellung | Link zu jeder Ersatzbestellung |
+| `Toern-Stock-Claim-Released-At` | Ersatzbestellung | Zeitpunkt, an dem der reservierte Umtauschbestand freigegeben wurde |
+| `Toern-Stock-Claim-Canceled-At` | Ersatzbestellung | Zeitpunkt, an dem die Reservierung abgelaufen ist und die Ersatzbestellung storniert wurde |
+
+<Note>
+  toern ändert nur seine eigenen Schlüssel. Einträge, die du selbst oder andere Apps in den zusätzlichen Details hinterlegt haben, bleiben erhalten.
+</Note>
+
+## Wann toern die Einträge schreibt
+
+- **Erstattungen:** Direkt nachdem Shopify die Erstattung ausgeführt hat. Das gilt für automatische und manuelle Erstattungen aus dem toern Dashboard, für Erstattungen auf das ursprüngliche Zahlungsmittel und für Gutscheine.
+- **Ersatzbestellungen:** Sobald toern bei einem Umtausch eine neue 0-Euro-Ersatzbestellung erstellt.
+- **Reservierter Umtauschbestand:** Sobald die Reservierung freigegeben wird oder abläuft.
+
+Keine Einträge bekommen:
+
+- Erstattungen, die du direkt in Shopify ausführst
+- Stornierungen über das Widerrufsportal. Shopify dokumentiert die Erstattung der Stornierung selbst in der Bestellung.
+- Erstattungen, die vor Einführung der JSON-Einträge bearbeitet wurden. Sie haben höchstens `Return-Note` und `Gift-Card`, aber keinen `Toern-Refund`-Eintrag.
+
+Kann toern die zusätzlichen Details nicht schreiben, zum Beispiel weil Shopify gerade nicht erreichbar ist, wird die Erstattung trotzdem ausgeführt. In dieser Bestellung fehlen dann nur die Einträge zu dieser Erstattung. Alle Beträge findest du weiterhin im toern Dashboard.
+
+## Erstattungsbeträge als JSON
+
+Für jede Erstattung legt toern einen eigenen Eintrag an. Der Schlüssel beginnt mit `Toern-Refund-`, gefolgt von der Retourennummer, wie du sie im toern Dashboard siehst, zum Beispiel `Toern-Refund-R1`.
+
+Der Wert ist ein JSON-Objekt. Shopify zeigt es in einer einzigen Zeile an:
+
+```json
+{"return":"R1","gift_card_total":{"amount":"53.90","currency_code":"EUR"},"bonus_gift_card":{"amount":"4.90","currency_code":"EUR"},"bonus_percentage":"10"}
+```
+
+Zur besseren Lesbarkeit zeigen wir die Beispiele auf dieser Seite mit Zeilenumbrüchen:
+
+```json
+{
+  "return": "R1",
+  "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
+  "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
+  "bonus_percentage": "10"
+}
+```
+
+### So sind die Beträge aufgebaut
+
+- **Jeder Betrag hat dieselbe Form:** `{"amount": "49.00", "currency_code": "EUR"}`. `amount` ist ein Text mit zwei Nachkommastellen und Punkt als Dezimaltrennzeichen. `currency_code` ist der dreistellige Währungscode nach ISO 4217.
+- **Alle Beträge sind in deiner Shop-Währung.** Das gilt auch, wenn deine Kundin oder dein Kunde in einer anderen Währung bezahlt hat. Beträge, die toern in der Zahlungswährung berechnet, rechnet toern mit dem Wechselkurs der Bestellung um, genau wie Shopify.
+- **Nur Beträge, die nicht 0 sind, stehen im JSON.** Fehlt ein Schlüssel, ist der Betrag 0. Einzige Ausnahme: `refund_total` steht bei einer Erstattung auf das Zahlungsmittel immer im JSON, auch wenn es 0,00 ist.
+- **`refund_by_gateway` enthält mehrere Beträge:** einen je Zahlungsart, mit dem Namen der Zahlungsart als Schlüssel. Zusammen ergeben sie `refund_total`.
+- **Abzüge sind positive Beträge.** `exchange_reduction` mit `10.00` bedeutet: 10,00 wurden abgezogen. Der Abzug ist bereits in `refund_total` beziehungsweise `gift_card_total` berücksichtigt.
+- **Nur ein Schlüssel hat ein Vorzeichen:** `buy_x_get_y_adjustment` kann positiv oder negativ sein (siehe unten).
+- **Das JSON ist keine vollständige Abrechnung.** Der Wert der retournierten Artikel steht nicht darin. Die Beträge ergeben in der Summe also nicht `refund_total`, nur die in `refund_by_gateway`. Die vollständige Aufschlüsselung mit allen Artikeln siehst du im toern Dashboard.
+
+### Alle Schlüssel
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `return` | Die Retourennummer wie im toern Dashboard, zum Beispiel `R1`. Bei der Retoure einer Ersatzbestellung zusätzlich mit deren Bestellnummer, zum Beispiel `#1235-R1` (siehe [Retouren von Ersatzbestellungen](#retouren-von-ersatzbestellungen)). Das ist kein Betrag. |
+| `refund_total` | Der Betrag, den Shopify mit dieser Erstattung auf die Zahlungsmittel der Bestellung zurückerstattet hat. Zahlungen, die dein Zahlungsanbieter noch bearbeitet, sind enthalten. Bei einer Erstattung auf das Zahlungsmittel immer vorhanden, auch wenn es 0,00 ist, zum Beispiel weil die Retourengebühr den ganzen Betrag aufbraucht. Bei einer Gutschein-Erstattung nur, wenn Shopify zusätzlich Geld erstattet hat. |
+| `refund_by_gateway` | `refund_total` aufgeteilt nach Zahlungsart. Der Schlüssel ist der Name der Zahlungsart, wie Shopify ihn in der Bestellung führt, zum Beispiel `shopify_payments`, `paypal`, `Klarna` oder `gift_card`. `gift_card` bedeutet hier: zurück auf den Gutschein, mit dem deine Kundin oder dein Kunde bezahlt hat. Das ist etwas anderes als `gift_card_total`, ein neu ausgestellter Gutschein. Fehlt, wenn kein Geld erstattet wurde. |
+| `gift_card_total` | Der Wert des ausgestellten Gutscheins, der Bonus ist darin enthalten. |
+| `bonus_gift_card` | Der Bonus, der in `gift_card_total` enthalten ist. |
+| `bonus_percentage` | Der Bonus in Prozent, als Text, zum Beispiel `"10"` oder `"12.5"`. Das ist kein Betrag und hat deshalb keinen `currency_code`. |
+| `return_fee` | Die Retourengebühr. Bei einer automatischen Erstattung ist das die Gebühr der Retoure in Shopify. Bei einer manuellen Erstattung ist es die Gebühr, die im toern Dashboard eingetragen wurde. |
+| `shipping_refund` | Die erstatteten Versandkosten. |
+| `duties_refund` | Die erstatteten Zölle. |
+| `exchange_reduction` | Der Wert der umgetauschten Artikel. Für sie bekommt deine Kundin oder dein Kunde Ersatzartikel statt Geld. Das gilt für den nativen Shopify-Umtausch und für die 0-Euro-Ersatzbestellung. |
+| `set_reduction` | Der Betrag, der für behaltene Einzelartikel eines teilweise retournierten Sets einbehalten wurde. Mehr dazu unter [Sets](/returns/sets). |
+| `bundle_reduction` | Der Betrag, der für behaltene Artikel eines teilweise retournierten Shopify-Bundles einbehalten wurde: die Differenz zwischen Bundle-Preis und aktuellem Shop-Preis. |
+| `buy_x_get_y_adjustment` | Die Korrektur bei Kaufe-X-erhalte-Y-Rabatten und, falls aktiviert, Kaching-Bundles-Deals. toern verteilt den Rabatt auf alle Artikel des Deals. **Negativ:** Es wurde weniger erstattet, als Shopify vorgeschlagen hat. **Positiv:** Es wurde mehr erstattet, zum Beispiel weil nur der Gratisartikel retourniert wurde. |
+| `earlier_refunds_deduction` | Shopify hat in seinem Erstattungsvorschlag auch Beträge früherer Erstattungen dieser Bestellung erhalten, die damals nicht ausgezahlt wurden. toern zieht diesen Teil ab, damit jede Erstattung nur ihre eigene Retoure erstattet. |
+| `fees_covered_by_increase` | Der Teil einer Erhöhung (siehe `buy_x_get_y_adjustment`), mit dem offene Gebühren dieser Retoure verrechnet wurden. |
+| `increase_not_refunded` | Der Teil einer Erhöhung, der nicht erstattet werden konnte, weil die Zahlungen der Bestellung bereits vollständig erstattet sind. |
+
+Die Schlüssel stehen immer in dieser Reihenfolge im JSON. Neue Schlüssel können in Zukunft hinzukommen. Lies die Beträge deshalb über ihren Namen aus, nicht über ihre Position.
+
+### Beispiele
+
+<Tabs>
+  <Tab title="Erstattung auf das Zahlungsmittel">
+    Die Kundin hat bezahlt, die Retourengebühr wurde abgezogen und die Versandkosten wurden erstattet.
+
+    ```json
+    {
+      "return": "R1",
+      "refund_total": { "amount": "40.05", "currency_code": "EUR" },
+      "refund_by_gateway": {
+        "shopify_payments": { "amount": "40.05", "currency_code": "EUR" }
+      },
+      "return_fee": { "amount": "4.95", "currency_code": "EUR" },
+      "shipping_refund": { "amount": "4.90", "currency_code": "EUR" }
+    }
+    ```
+  </Tab>
+  <Tab title="Geteilte Zahlung">
+    Die Kundin hat teils mit Karte, teils mit einem Gutschein bezahlt. Die Erstattung wurde auf beide Zahlungsarten verteilt.
+
+    ```json
+    {
+      "return": "R1",
+      "refund_total": { "amount": "50.00", "currency_code": "EUR" },
+      "refund_by_gateway": {
+        "shopify_payments": { "amount": "35.00", "currency_code": "EUR" },
+        "gift_card": { "amount": "15.00", "currency_code": "EUR" }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Gutschein mit Bonus">
+    Der Kunde hat einen Gutschein mit 10 % Bonus gewählt. Der Gutschein ist 53,90 EUR wert, 4,90 EUR davon sind Bonus. Da kein Geld auf das Zahlungsmittel erstattet wurde, fehlt `refund_total`.
+
+    ```json
+    {
+      "return": "R1",
+      "gift_card_total": { "amount": "53.90", "currency_code": "EUR" },
+      "bonus_gift_card": { "amount": "4.90", "currency_code": "EUR" },
+      "bonus_percentage": "10"
+    }
+    ```
+  </Tab>
+  <Tab title="Teilumtausch">
+    Von zwei retournierten Artikeln wurde einer umgetauscht und einer erstattet. Der umgetauschte Artikel im Wert von 39,90 EUR wird nicht erstattet, die Kundin bekommt stattdessen einen Ersatzartikel.
+
+    ```json
+    {
+      "return": "R2",
+      "refund_total": { "amount": "34.95", "currency_code": "EUR" },
+      "refund_by_gateway": {
+        "paypal": { "amount": "34.95", "currency_code": "EUR" }
+      },
+      "return_fee": { "amount": "4.95", "currency_code": "EUR" },
+      "exchange_reduction": { "amount": "39.90", "currency_code": "EUR" }
+    }
+    ```
+  </Tab>
+  <Tab title="Rabatt-Korrektur">
+    Die Bestellung hatte einen Kaufe-X-erhalte-Y-Rabatt. toern hat den Rabatt auf alle Artikel des Deals verteilt und die Erstattung deshalb um 10,00 EUR verringert. Außerdem wurde ein Teil eines Sets behalten.
+
+    ```json
+    {
+      "return": "R1",
+      "refund_total": { "amount": "45.00", "currency_code": "EUR" },
+      "refund_by_gateway": {
+        "shopify_payments": { "amount": "45.00", "currency_code": "EUR" }
+      },
+      "set_reduction": { "amount": "15.00", "currency_code": "EUR" },
+      "buy_x_get_y_adjustment": { "amount": "-10.00", "currency_code": "EUR" }
+    }
+    ```
+  </Tab>
+  <Tab title="Bestellung in Fremdwährung">
+    Die Kundin hat in CHF bezahlt, dein Shop rechnet in EUR. Alle Beträge stehen in EUR, so wie Shopify die Erstattung in deiner Shop-Währung verbucht.
+
+    ```json
+    {
+      "return": "R1",
+      "refund_total": { "amount": "61.20", "currency_code": "EUR" },
+      "refund_by_gateway": {
+        "shopify_payments": { "amount": "61.20", "currency_code": "EUR" }
+      },
+      "return_fee": { "amount": "5.00", "currency_code": "EUR" }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Mehrere Erstattungen und Retouren
+
+Jede Erstattung bekommt einen eigenen Schlüssel. Bestehende Einträge überschreibt toern nie.
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `Toern-Refund-R1` | Die erste Erstattung der Retoure R1 |
+| `Toern-Refund-R1-2` | Die zweite Erstattung der Retoure R1, zum Beispiel eine nachträgliche manuelle Erstattung aus dem Dashboard |
+| `Toern-Refund-R1-3` | Die dritte Erstattung der Retoure R1 |
+| `Toern-Refund-R2` | Die erste Erstattung der Retoure R2 |
+
+Um alle Erstattungen einer Bestellung auszuwerten, lies alle Schlüssel, die mit `Toern-Refund-` beginnen.
+
+<Tip>
+  Eine zweite Erstattung derselben Retoure ist in der Regel eine manuelle Erstattung aus dem toern Dashboard. Ihr `return_fee` ist die Gebühr, die bei dieser Erstattung eingetragen wurde. Meist ist das 0, dann fehlt der Schlüssel.
+</Tip>
+
+### Retouren von Ersatzbestellungen
+
+Schickt deine Kundin einen Ersatzartikel aus einer 0-Euro-Ersatzbestellung zurück, hängt der Ort des Eintrags von der Erstattungsart ab:
+
+- **Erstattung auf das Zahlungsmittel:** Das Geld wurde in der ursprünglichen Bestellung bezahlt, deshalb erstattet toern es dort. Der Eintrag steht in der **ursprünglichen Bestellung**. Der Schlüssel enthält die Nummer der Ersatzbestellung, zum Beispiel `Toern-Refund-#1235-R1` für die Retoure R1 der Ersatzbestellung #1235. Auch `return` im JSON ist dann `#1235-R1`.
+- **Gutschein:** Der Eintrag steht zusammen mit dem `Gift-Card`-Link in der **Ersatzbestellung**, zum Beispiel als `Toern-Refund-R1`.
+
+## Return-Note
+
+`Return-Note` beschreibt als Text, was die Erstattungsregeln von toern am Erstattungsbetrag geändert haben, zum Beispiel bei Sets, Bundles, Rabatten oder Umtäuschen als neue Bestellung. Für jede Regel gibt es einen Satz.
+
+```text
+Refund reduced by 39.90 EUR due to exchange items being sent as new order.
+Applied set logic - Refund amount reduced by 20.00 EUR (set price of kept items).
+Applied bundle logic - Refund amount reduced by 5.00 EUR (kept items of a partly returned bundle at their shop price).
+Applied BuyXGetY logic - discount "3 für 2" (30.00 EUR) spread over 3 items, refund reduced by 10.00.
+Nothing is left to refund, no gift card issued.
+```
+
+Gut zu wissen:
+
+- Die Texte sind auf Englisch.
+- Hat eine Bestellung mehrere Retouren, hängt toern die Texte jeder weiteren Retoure mit ` | ` an den bestehenden Eintrag an.
+- toern schreibt `Return-Note` nur, wenn eine Regel etwas geändert hat.
+- Die Beträge im Text stehen in der Währung der Erstattung. Bei Erstattungen auf das Zahlungsmittel kann das die Zahlungswährung deiner Kundin sein, und manche Sätze nennen gar keine Währung. Für Auswertungen verwende deshalb das JSON unter `Toern-Refund-…`.
+
+## Gift-Card
+
+`Gift-Card` enthält für jeden Gutschein, den toern zu dieser Bestellung ausgestellt hat, den Link zum Gutschein im Shopify-Admin:
+
+```text
+https://admin.shopify.com/store/dein-shop/gift_cards/123456789
+```
+
+Bei mehreren Gutscheinen stehen die Links mit ` | ` getrennt hintereinander. Den Wert und den Bonus jedes Gutscheins findest du im JSON unter `Toern-Refund-…`.
+
+Den Gutschein selbst versieht toern in Shopify mit der Notiz `Refund for order #1001`, gefolgt von der Shopify-ID der Bestellung. So findest du auch vom Gutschein aus die zugehörige Bestellung.
+
+## Verknüpfung von Umtauschbestellungen
+
+Wenn toern einen Umtausch über eine neue 0-Euro-Ersatzbestellung abwickelt (siehe [Aktivitäten in Shopify](/shopify/activity)), verknüpft toern die beiden Bestellungen in den zusätzlichen Details:
+
+- **`Toern-Exchange-Order`** in der Ersatzbestellung: Link zur ursprünglichen Bestellung.
+- **`Toern-Exchange-Replacement-Order`** in der ursprünglichen Bestellung: Link zur Ersatzbestellung. Hat eine Bestellung mehrere Umtäusche, stehen die Links zu allen Ersatzbestellungen mit ` | ` getrennt hintereinander.
+
+<Warning>
+  Entferne `Toern-Exchange-Order` nicht aus der Ersatzbestellung. toern erkennt daran, dass es sich um eine Ersatzbestellung handelt.
+</Warning>
+
+## Reservierter Umtauschbestand
+
+Hast du unter **Einstellungen › Umtausch** die Option **Umtauschbestand frühzeitig reservieren** aktiviert, erstellt toern die Ersatzbestellung früher als sonst und hält sie mit einem Tag zurück, bis die Retoure abgeschlossen ist. In der Ersatzbestellung dokumentiert toern, wie es mit der Reservierung weitergeht:
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `Toern-Stock-Claim-Released-At` | Der Umtausch wurde ausgelöst. toern hat das Reservierungs-Tag entfernt, die Ersatzbestellung kann verschickt werden. |
+| `Toern-Stock-Claim-Canceled-At` | Die Retoure war nach der eingestellten Anzahl an Tagen weder angekommen noch unterwegs. toern hat die Ersatzbestellung storniert und den Bestand freigegeben. |
+
+Der Wert ist der Zeitpunkt im Format ISO 8601 in UTC, zum Beispiel `2026-12-09T14:03:12.345Z`.
+
+## Einträge auslesen
+
+### Im Shopify-Admin
+
+Öffne die Bestellung im Shopify-Admin. Die Einträge findest du in der Karte **Zusätzliche Details**.
+
+### Über die Shopify Admin API
+
+In der GraphQL Admin API stehen die Einträge im Feld `customAttributes` der Bestellung:
+
+```graphql
+query {
+  order(id: "gid://shopify/Order/1234567890") {
+    name
+    customAttributes {
+      key
+      value
+    }
+  }
+}
+```
+
+In Webhooks wie `orders/updated` und in der REST Admin API heißen sie `note_attributes`, mit `name` statt `key`:
+
+```json
+"note_attributes": [
+  { "name": "Toern-Refund-R1", "value": "{\"return\":\"R1\",\"refund_total\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"},\"refund_by_gateway\":{\"shopify_payments\":{\"amount\":\"40.05\",\"currency_code\":\"EUR\"}}}" }
+]
+```
+
+Der Wert ist ein Text, der das JSON enthält. Wandle ihn mit einem JSON-Parser in ein Objekt um, bevor du die Beträge ausliest.
+
+### Beispiel: alle Erstattungen einer Bestellung zusammenzählen
+
+```javascript
+const refunds = order.customAttributes
+  .filter(({ key }) => key.startsWith("Toern-Refund-"))
+  .map(({ value }) => JSON.parse(value));
+
+const amountOf = (money) => parseFloat(money?.amount || "0");
+
+const refunded = refunds.reduce(
+  (sum, refund) => sum + amountOf(refund.refund_total),
+  0
+);
+const giftCards = refunds.reduce(
+  (sum, refund) => sum + amountOf(refund.gift_card_total),
+  0
+);
+
+const byPaymentMethod = {};
+for (const refund of refunds) {
+  for (const [gateway, money] of Object.entries(refund.refund_by_gateway || {})) {
+    byPaymentMethod[gateway] = (byPaymentMethod[gateway] || 0) + amountOf(money);
+  }
+}
+```
+
+### In Shopify Flow
+
+Auch in Shopify Flow stehen dir die zusätzlichen Details der Bestellung zur Verfügung. Um einzelne Beträge aus dem JSON zu lesen, brauchst du einen Schritt, der JSON verarbeiten kann, zum Beispiel die Aktion **Run code**.
+
+## Gut zu wissen
+
+- **toern liest die Bestellung direkt vor dem Schreiben neu.** Shopify kann die zusätzlichen Details nur als Ganzes speichern. Deshalb liest toern unmittelbar vorher die aktuellen Einträge und ändert nur seine eigenen Schlüssel. So gehen Einträge anderer Apps und anderer Retouren nicht verloren.
+- **Ändere die Einträge von toern nicht.** toern ergänzt sie bei weiteren Erstattungen, statt sie zu überschreiben. Geänderte oder gelöschte Einträge stellt toern nicht wieder her.
+- **Der Eintrag zeigt den Stand beim Ausführen der Erstattung.** Zahlungen, die dein Zahlungsanbieter dann noch bearbeitet, zum Beispiel bei Klarna oder PayPal, zählen schon mit. Lehnt er eine Zahlung später ab, ändert toern den Eintrag nicht. Den aktuellen Stand jeder Erstattung siehst du im toern Dashboard.
+- **Fehlgeschlagene Erstattungen bekommen kein JSON.** Konnte Shopify eine Erstattung nicht ausführen, schreibt toern höchstens die `Return-Note`.
