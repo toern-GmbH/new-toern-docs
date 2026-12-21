@@ -1,0 +1,6 @@
+User-agent: ElevenlabsBot
+Allow: /
+
+User-agent: *
+Content-Signal: ai-train=no, search=no, ai-input=no
+Disallow: /
