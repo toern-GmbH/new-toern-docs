@@ -16,6 +16,7 @@ With the **Pickware integration**, you connect your Pickware ERP to toern. As so
 - **Detect missing items**: Items that Pickware reports as not in the package are not refunded in toern and can't be returned again.
 - **Take over unregistered returns**: If a package arrives that your customer never registered a return for, toern creates the return automatically.
 - **Correct stock levels**: Pickware restocks returned items itself. toern therefore doesn't restock anything in Shopify on top.
+- **Tag returns by type**: If you want, toern tags every return in Pickware as a return, withdrawal or claim, so your warehouse sees right away what it is dealing with.
 
 ## Setup
 
@@ -30,15 +31,17 @@ To connect, you need a **GraphQL API token** from Pickware ERP.
    - `return_orders:read`
    - `orders:read`
 
-   If toern should tag returns in Pickware by return type, the token also needs:
-   - `tags:read`
+   If toern should [tag returns by type](#tag-returns-by-type), the token needs two more permissions:
+   - `return_orders:write` (instead of `return_orders:read`)
    - `tags:write`
+
+   In Pickware, write access always includes read access.
 4. Copy the **access key** and the **secret access key**.
 5. Open the token's detail page and copy the **API domain** from the **Endpoint** field. You only need the domain without the path, for example `https://your-shop.pickware.shop`.
 
 <Warning>
-  If one of the three permissions is missing, toern can't fetch the returns from
-  Pickware.
+  If one of the first three permissions is missing, toern can't fetch the
+  returns from Pickware.
 </Warning>
 
 {/* Screenshot: Pickware ERP, creating a new GraphQL API token with the three scopes selected */}
@@ -98,6 +101,24 @@ If **Sync webhook** doesn't help, contact [support@re-toern.de](mailto:support@r
     alt="Settings page in toern with the Return completed event in status Active and the Sync webhook button"
   />
 </Frame>
+
+### Tag returns by type
+
+toern can add a tag to every return in Pickware that shows its type. This is optional and switched off by default.
+
+| Return type | Tag in Pickware     |
+| ----------- | ------------------- |
+| Return      | `toern Retoure`     |
+| Withdrawal  | `toern Widerruf`    |
+| Claim       | `toern Reklamation` |
+
+1. Make sure your API token has the permissions `return_orders:write` and `tags:write`.
+2. Go to Settings → Integrations → Pickware → **Return Type Tags** and click **Create tags**. If Pickware already has tags with these names, toern uses them.
+3. Turn on **Tag Returns by Type** right below.
+
+From then on, toern tags every new return a few minutes after it is registered, including returns you create manually in the dashboard. If a claim needs your approval first, the tag follows after you approve it. Returns registered before you turned this on and [returns Pickware creates itself](#returns-pickware-creates-itself) are not tagged.
+
+If a tag has the status **Deleted in Pickware**, click **Create tags** again. toern doesn't tag any returns until all three tags have been created.
 
 ## How returns are processed
 
@@ -171,6 +192,7 @@ In these cases, toern creates a clarification case instead of continuing automat
 - **An item doesn't match the order.** toern can't match it to an open position of the order.
 - **Pickware completes a return again.** toern doesn't take over the second completion. Check the return in Pickware together with your warehouse.
 - **The return was already classified.** If the return was already classified in toern, toern doesn't take over the result from Pickware. Check the return with your warehouse here as well.
+- **The return couldn't be tagged.** This only happens if you [tag returns by type](#tag-returns-by-type). Add the tag in Pickware by hand. The return itself continues as usual.
 
 You can find out how to solve clarification cases under [Clarification cases](/en/returns/clarifications) and in the [FAQ](/en/faq#clarification-cases-and-how-to-solve-them).
 

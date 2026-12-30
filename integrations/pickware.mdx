@@ -16,6 +16,7 @@ Mit der **Pickware-Integration** verbindest du dein Pickware ERP mit toern. Soba
 - **Fehlende Artikel erkennen**: Artikel, die laut Pickware nicht im Paket waren, werden in toern weder erstattet noch können sie erneut retourniert werden.
 - **Retouren ohne Anmeldung übernehmen**: Kommt ein Paket an, für das dein Kunde keine Retoure angemeldet hat, legt toern die Retoure automatisch an.
 - **Korrekter Lagerbestand**: Pickware bucht retournierte Artikel selbst wieder ein. toern bucht deshalb in Shopify nichts zusätzlich ein.
+- **Retouren nach Art markieren**: Auf Wunsch markiert toern jede Retoure in Pickware als Retoure, Widerruf oder Reklamation. So sieht dein Lager sofort, worum es geht.
 
 ## Einrichtung
 
@@ -30,15 +31,17 @@ Für die Verbindung brauchst du einen **GraphQL-API-Token** aus Pickware ERP.
    - `return_orders:read`
    - `orders:read`
 
-   Wenn toern Retouren in Pickware nach Retourenart markieren soll, braucht der Token zusätzlich:
-   - `tags:read`
+   Wenn toern [Retouren nach Art markieren](#retouren-nach-art-markieren) soll, braucht der Token zwei weitere Berechtigungen:
+   - `return_orders:write` (statt `return_orders:read`)
    - `tags:write`
+
+   In Pickware schließt Schreibzugriff den Lesezugriff immer ein.
 4. Kopiere den **Access Key** und den **Secret Access Key**.
 5. Öffne die Detailseite des Tokens und kopiere die **API-Domain** aus dem Feld **Endpoint**. Du brauchst nur die Domain ohne Pfad, zum Beispiel `https://dein-shop.pickware.shop`.
 
 <Warning>
-  Fehlt eine der drei Berechtigungen, kann toern die Retouren nicht von Pickware
-  abrufen.
+  Fehlt eine der ersten drei Berechtigungen, kann toern die Retouren nicht von
+  Pickware abrufen.
 </Warning>
 
 {/* Screenshot: Pickware ERP, neuen GraphQL-API-Token anlegen, mit den drei ausgewählten Scopes */}
@@ -98,6 +101,24 @@ Hilft **Sync webhook** nicht weiter, wende dich an [support@re-toern.de](mailto:
     alt="Einstellungsseite in toern mit dem Event Return completed im Status Active und dem Button Sync webhook"
   />
 </Frame>
+
+### Retouren nach Art markieren
+
+toern kann jeder Retoure in Pickware einen Tag hinzufügen, der die Retourenart zeigt. Das ist optional und standardmäßig ausgeschaltet.
+
+| Retourenart | Tag in Pickware     |
+| ----------- | ------------------- |
+| Retoure     | `toern Retoure`     |
+| Widerruf    | `toern Widerruf`    |
+| Reklamation | `toern Reklamation` |
+
+1. Stelle sicher, dass dein API-Token die Berechtigungen `return_orders:write` und `tags:write` hat.
+2. Navigiere zu Settings → Integrations → Pickware → **Return Type Tags** und klicke auf **Create tags**. Gibt es in Pickware schon Tags mit diesen Namen, verwendet toern sie.
+3. Schalte direkt darunter **Tag Returns by Type** ein.
+
+Ab dann markiert toern jede neue Retoure wenige Minuten nach der Anmeldung, auch Retouren, die du manuell im Dashboard anlegst. Muss eine Reklamation erst von dir genehmigt werden, folgt der Tag nach der Genehmigung. Retouren, die vor dem Einschalten angemeldet wurden, und [Retouren, die Pickware selbst anlegt](#retouren-die-pickware-selbst-anlegt), werden nicht markiert.
+
+Steht bei einem Tag der Status **Deleted in Pickware**, klicke erneut auf **Create tags**. toern markiert erst dann Retouren, wenn alle drei Tags erstellt sind.
 
 ## So werden Retouren verarbeitet
 
@@ -171,6 +192,7 @@ In diesen Fällen erstellt toern einen Klärfall, statt automatisch weiterzumach
 - **Ein Artikel passt nicht zur Bestellung.** toern kann ihn keiner offenen Position der Bestellung zuordnen.
 - **Pickware schließt eine Retoure erneut ab.** toern übernimmt den zweiten Abschluss nicht. Prüfe die Retoure gemeinsam mit deinem Lager in Pickware.
 - **Die Retoure war schon klassifiziert.** Wurde die Retoure bereits in toern klassifiziert, übernimmt toern das Ergebnis aus Pickware nicht. Prüfe auch hier die Retoure mit deinem Lager.
+- **Die Retoure konnte nicht markiert werden.** Das passiert nur, wenn du [Retouren nach Art markierst](#retouren-nach-art-markieren). Füge den Tag in Pickware von Hand hinzu. Die Retoure selbst läuft normal weiter.
 
 Wie du Klärfälle löst, erfährst du unter [Klärfälle](/returns/clarifications) und in den [FAQ](/faq).
 
