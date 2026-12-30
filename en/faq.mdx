@@ -989,6 +989,18 @@ The inspection of the returned items needs a decision from you.
     **Button on the clarification card:** Mark resolved
 
   </Accordion>
+  <Accordion title="Return not found in Pickware">
+    Pickware has not created this return yet, so it could not be tagged with its return type. Check in Pickware whether the return was created from Shopify and add the tag named on the clarification card by hand, then click **Mark resolved** on the clarification card.
+
+    **Button on the clarification card:** Mark resolved
+
+  </Accordion>
+  <Accordion title="Return could not be tagged in Pickware">
+    The tag for the return type could not be added to this return in Pickware. Check the Pickware tags under Settings › Integrations › Pickware and that your API token has the permissions `return_orders:write` and `tags:write`. Add the tag named on the clarification card to the return in Pickware by hand, then click **Mark resolved** on the clarification card.
+
+    **Button on the clarification card:** Mark resolved
+
+  </Accordion>
   <Accordion title="Imported return data does not fit the return">
     The return data from your fulfillment service does not fit this return: part of a set is missing, or an item came back more often than it can be returned. The imported data is in the chat. Correct the items under Returned Items, then click **Mark resolved** on the clarification card.
 
